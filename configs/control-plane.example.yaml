@@ -28,7 +28,7 @@ api:
 
 auth:
   enabled: true                # require login for the API + UI
-  session_ttl: "24h"           # seed; edit under Settings → Access
+  session_ttl: "24h"           # read every start, not a seed (MAZEDNS_SESSION_TTL)
   # The first admin is created by the setup wizard, not here.
   oidc:                        # seed for SSO; edit under Settings → Access & sign-in
     enabled: false

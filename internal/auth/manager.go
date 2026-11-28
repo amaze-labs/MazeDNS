@@ -28,8 +28,8 @@ type SessionUser struct {
 }
 
 // Manager handles local login, server-side sessions, and optional OIDC. The OIDC
-// provider and session TTL can be swapped live (settings changed in the UI) — mu
-// guards those two fields.
+// provider can be swapped live (settings changed in the UI) — mu guards it. The
+// session lifetime is fixed at start (MAZEDNS_SESSION_TTL).
 type Manager struct {
 	store *store.Store
 	mu    sync.RWMutex
@@ -105,21 +105,8 @@ func (m *Manager) OIDCStatus() OIDCStatus {
 	return st
 }
 
-// SetSessionTTL updates the session lifetime for newly-issued sessions/cookies.
-func (m *Manager) SetSessionTTL(ttl time.Duration) {
-	if ttl <= 0 {
-		ttl = 24 * time.Hour
-	}
-	m.mu.Lock()
-	m.ttl = ttl
-	m.mu.Unlock()
-}
-
-func (m *Manager) sessionTTL() time.Duration {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	return m.ttl
-}
+// SessionTTL is how long a sign-in lasts (MAZEDNS_SESSION_TTL).
+func (m *Manager) SessionTTL() time.Duration { return m.ttl }
 
 // OIDCEnabled reports whether OIDC login is available.
 func (m *Manager) OIDCEnabled() bool {
@@ -169,7 +156,7 @@ func (m *Manager) StartSession(id int64, username, role string) (string, *Sessio
 	if err != nil {
 		return "", nil, err
 	}
-	exp := time.Now().Add(m.sessionTTL()).Unix()
+	exp := time.Now().Add(m.ttl).Unix()
 	if err := m.store.CreateSession(token, id, username, role, exp); err != nil {
 		return "", nil, err
 	}
@@ -225,7 +212,7 @@ func (m *Manager) SetCookie(w http.ResponseWriter, r *http.Request, token string
 		HttpOnly: true,
 		Secure:   RequestIsHTTPS(r),
 		SameSite: http.SameSiteLaxMode,
-		MaxAge:   int(m.sessionTTL().Seconds()),
+		MaxAge:   int(m.ttl.Seconds()),
 	})
 }
 

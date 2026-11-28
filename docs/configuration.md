@@ -16,10 +16,10 @@ Two classes of settings behave differently:
 - **Bootstrap settings** — read on **every start**, env/YAML only, because they're
   needed before the database or UI exist: the database (`MAZEDNS_DB_*`), the HTTP
   bind (`MAZEDNS_API_ADDRESS` / `MAZEDNS_API_PORT`), the resolver's DNS listener
-  (`MAZEDNS_LISTEN_*`, plus the `dot` / `doh` / `tls` YAML sections), and
-  `MAZEDNS_LOG_LEVEL`.
+  (`MAZEDNS_LISTEN_*`, plus the `dot` / `doh` / `tls` YAML sections),
+  `MAZEDNS_LOG_LEVEL`, and how long a sign-in lasts (`MAZEDNS_SESSION_TTL`).
 - **Runtime settings** — everything else on the control plane (DNS defaults, SSO,
-  session TTL, cluster policy, classifier, metrics/logs export). These are **seeded
+  cluster policy, classifier, metrics/logs export). These are **seeded
   once** from env/YAML on first boot (so an existing deployment upgrades with no
   changes), then stored in the **database as the single source of truth** and edited
   live in the UI. After that first boot, the env/YAML runtime values are **ignored**
@@ -34,6 +34,9 @@ control-plane reset-admin --username admin [--password …]
 
 ### Security & upgrade notes
 
+- **The session lifetime moved out of the UI.** It is `MAZEDNS_SESSION_TTL`
+  (default `24h`), read on every start. A value saved earlier under Settings →
+  Access & sign-in is no longer read: set the variable to keep it.
 - **Sessions are stored hashed.** On upgrade, existing sessions no longer resolve —
   everyone is logged out once and must sign in again. Expected, one-time.
 - **Login is rate-limited** per source IP and per username (default 10 attempts /
@@ -72,6 +75,7 @@ The variable that applies to a component depends on which image it is:
 | `MAZEDNS_API_PORT` | No | `8080` | HTTP port for the UI + API + `/metrics` + `/healthz`. |
 | `MAZEDNS_DB_PATH` / `MAZEDNS_DB_DRIVER` / `MAZEDNS_DB_DSN` | No | sqlite `mazedns.db` | Datastore location (see [Shared](#shared-both-components)). |
 | `MAZEDNS_LOG_LEVEL` | No | `info` | `debug`/`info`/`warn`/`error`. |
+| `MAZEDNS_SESSION_TTL` | No | `24h` | How long a sign-in to the UI lasts, as a Go duration (`720h` = 30 days; YAML: `auth.session_ttl`). It counts from the sign-in and is **not** renewed while the UI is used: at expiry you sign in again. That is deliberate, since whoever holds the cookie could renew it, a thief included. Applies to sign-ins made after a restart; existing sessions keep their expiry. API tokens are not affected. |
 
 Clustering has no enable flag: the control plane **always** serves the cluster
 endpoints. To let resolvers join, create an **enrollment key** in the UI (Resolvers →
@@ -191,6 +195,7 @@ file at `/etc/mazedns/mazedns.yaml` only if you prefer file-based config.
 | `tls` | `cert_file`, `key_file` | Empty → a self-signed cert is generated on start. |
 | `database` | `driver` (`sqlite`), `path` (`mazedns.db`), `dsn` | See the shared table and the note above. |
 | `log` | `level` (`info`) | The `query_log` toggle is a runtime setting. |
+| `auth` | `enabled` (`true`), `session_ttl` (`24h`) | Control plane: require sign-in, and how long a sign-in lasts (`MAZEDNS_SESSION_TTL`). `auth.oidc.*` is a runtime setting. |
 | `cluster` | agent-side `cp_url`, `cp_ip`/`master_ip`, `node_name`, `node_key`, `interval` (`30s`) | Resolver wiring. No enable flag — a resolver joins when `cp_url` + a credential are set; the control plane always serves cluster endpoints. |
 
 ### Runtime sections — control plane (seeded once, then edited in the UI)
@@ -200,7 +205,7 @@ by the database and edited under **Settings** (secrets are write-only):
 
 | Section / setting | UI location |
 |---|---|
-| `auth.session_ttl`, login rate limit (attempts/window, default 10/60s), `auth.oidc.*` | Settings → Access & sign-in |
+| Login rate limit (attempts/window, default 10/60s), `auth.oidc.*` | Settings → Access & sign-in |
 | Metrics scrape token for `/metrics` (generate/clear) | Settings → Integrations |
 | `cluster.require_approval`, `key_max_age` (`720h`), `key_grace` (`15m`), `advertise_addr`; `join_token` (deprecated → auto-imported as an enrollment key) | Settings → Access → Cluster policy |
 | `classifier.*` | Settings → AI classification |

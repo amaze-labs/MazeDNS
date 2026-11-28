@@ -37,8 +37,7 @@ func TestCPSettingsSecretNeverEchoed(t *testing.T) {
 	s, st := newCPServer(t)
 	// Seed a secret directly.
 	if err := st.SaveCPSettings(store.CPSettings{
-		SessionTTLSec: 3600,
-		OIDC:          store.OIDCSettings{Enabled: true, Issuer: "https://idp", ClientID: "cid", ClientSecret: "TOP-SECRET", RedirectURL: "https://cp/cb"},
+		OIDC: store.OIDCSettings{Enabled: true, Issuer: "https://idp", ClientID: "cid", ClientSecret: "TOP-SECRET", RedirectURL: "https://cp/cb"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +58,7 @@ func TestCPSettingsSecretNeverEchoed(t *testing.T) {
 	}
 
 	// PUT with empty secret keeps the stored one.
-	rr = putJSON(s.putCPSettings, `{"session_ttl_sec":7200,"oidc":{"enabled":true,"issuer":"https://idp","client_id":"cid","client_secret":"","redirect_url":"https://cp/cb"}}`)
+	rr = putJSON(s.putCPSettings, `{"oidc":{"enabled":true,"issuer":"https://idp","client_id":"cid","client_secret":"","redirect_url":"https://cp/cb"}}`)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("put: %d %s", rr.Code, rr.Body.String())
 	}
@@ -75,7 +74,7 @@ func TestCPSettingsLiveReloadClusterPolicy(t *testing.T) {
 	if s.requireApproval {
 		t.Fatal("precondition: require_approval should be off")
 	}
-	rr := putJSON(s.putCPSettings, `{"session_ttl_sec":3600,"require_approval":true,"key_grace_sec":600}`)
+	rr := putJSON(s.putCPSettings, `{"require_approval":true,"key_grace_sec":600}`)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("put: %d %s", rr.Code, rr.Body.String())
 	}
@@ -87,27 +86,10 @@ func TestCPSettingsLiveReloadClusterPolicy(t *testing.T) {
 	}
 }
 
-// Saving session TTL applies it live to the auth manager.
-func TestCPSettingsLiveReloadSessionTTL(t *testing.T) {
-	s, st := newCPServer(t)
-	rr := putJSON(s.putCPSettings, `{"session_ttl_sec":3600}`)
-	if rr.Code != http.StatusOK {
-		t.Fatalf("put: %d %s", rr.Code, rr.Body.String())
-	}
-	// New sessions should reflect the ~1h TTL applied to the manager.
-	_, _, err := s.auth.StartSession(1, "admin", "admin")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := st.LoadCPSettings(store.CPSettings{}).SessionTTLSec; got != 3600 {
-		t.Fatalf("session ttl not persisted: %d", got)
-	}
-}
-
 // A change is recorded in the audit log (which keys, never secret values).
 func TestCPSettingsAudited(t *testing.T) {
 	s, st := newCPServer(t)
-	rr := putJSON(s.putCPSettings, `{"session_ttl_sec":7200,"oidc":{"enabled":true,"issuer":"https://idp","client_id":"cid","client_secret":"NEW-SECRET","redirect_url":"https://cp/cb"}}`)
+	rr := putJSON(s.putCPSettings, `{"oidc":{"enabled":true,"issuer":"https://idp","client_id":"cid","client_secret":"NEW-SECRET","redirect_url":"https://cp/cb"}}`)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("put: %d %s", rr.Code, rr.Body.String())
 	}
@@ -119,5 +101,29 @@ func TestCPSettingsAudited(t *testing.T) {
 		if strings.Contains(e.Detail, "NEW-SECRET") {
 			t.Fatalf("audit log leaked a secret value: %q", e.Detail)
 		}
+	}
+}
+
+// The settings report how long a sign-in lasts (MAZEDNS_SESSION_TTL) so the UI
+// can show it; a PUT can't change it.
+func TestCPSettingsReportSessionTTL(t *testing.T) {
+	s, _ := newCPServer(t)
+	read := func() int64 {
+		rr := httptest.NewRecorder()
+		s.getCPSettings(rr, httptest.NewRequest(http.MethodGet, "/api/settings/cp", nil))
+		var got struct {
+			SessionTTLSec int64 `json:"session_ttl_sec"`
+		}
+		_ = json.Unmarshal(rr.Body.Bytes(), &got)
+		return got.SessionTTLSec
+	}
+	if got := read(); got != 3600 {
+		t.Fatalf("session_ttl_sec = %d, want 3600", got)
+	}
+	if rr := putJSON(s.putCPSettings, `{"session_ttl_sec":60}`); rr.Code != http.StatusOK {
+		t.Fatalf("put: %d %s", rr.Code, rr.Body.String())
+	}
+	if got := read(); got != 3600 {
+		t.Fatalf("a PUT changed the session lifetime to %d", got)
 	}
 }

@@ -95,16 +95,17 @@ func main() {
 	} else {
 		slog.Info("control-plane runtime settings loaded from the database (env/YAML runtime values are ignored)")
 	}
-	cpset := st.LoadCPSettings(store.CPSettings{SessionTTLSec: 24 * 3600})
+	cpset := st.LoadCPSettings(store.CPSettings{})
 
-	// Auth: DB-backed session TTL + optional OIDC (built from DB settings).
-	authMgr := auth.NewManager(st, nil, time.Duration(cpset.SessionTTLSec)*time.Second)
+	// Auth: session lifetime from env/YAML (read every start) + optional OIDC
+	// (built from DB settings).
+	authMgr := auth.NewManager(st, nil, cfg.Auth.SessionTTL.Std())
 	oidcLoad := newOIDCLoader(authMgr.SetOIDC, authMgr)
 	if cfg.Auth.Enabled {
 		if cpset.OIDC.Enabled && oidcLoad.Start(context.Background(), cpset.OIDC) {
 			slog.Info("oidc enabled", "issuer", cpset.OIDC.Issuer, "redirect_uri", cpset.OIDC.RedirectURL)
 		}
-		slog.Info("auth enabled", "oidc", authMgr.OIDCEnabled())
+		slog.Info("auth enabled", "oidc", authMgr.OIDCEnabled(), "session_ttl", cfg.Auth.SessionTTL.Std())
 	}
 
 	// The control plane's own metrics (agents, ingest, classifier, …), not DNS
@@ -243,8 +244,8 @@ func main() {
 	if keyMaxAge == 0 {
 		keyMaxAge = 30 * 24 * time.Hour
 	}
-	// Live-apply all DB-backed CP settings at boot (cluster policy, session TTL,
-	// login rate limits) so runtime services match the store without a restart.
+	// Live-apply all DB-backed CP settings at boot (cluster policy, login rate
+	// limits) so runtime services match the store without a restart.
 	apiSrv.ApplyCPSettings(cpset)
 	apiSrv.SetProcessLogs(procRing)
 	apiSrv.SetClassifierStatus(clsWorker)
@@ -400,7 +401,6 @@ func startLogsExport(st *store.Store, cfg config.Config, anon *privacy.Anonymize
 func seedCPSettings(cfg config.Config) store.CPSettings {
 	o := cfg.Auth.OIDC
 	return store.CPSettings{
-		SessionTTLSec: int(cfg.Auth.SessionTTL.Std().Seconds()),
 		OIDC: store.OIDCSettings{
 			Enabled:              o.Enabled,
 			Issuer:               o.Issuer,

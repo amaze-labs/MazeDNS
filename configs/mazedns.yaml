@@ -143,11 +143,11 @@ auth:
   # runs a setup wizard that creates the first admin — there is NO setup token
   # (trust-on-first-use: whoever reaches the fresh control plane first completes
   # setup, so keep the port private until you're done) and no admin username or
-  # password here. session_ttl and oidc below are
-  # SEED-ONLY (first boot); afterwards edit them under Settings → Access & sign-in.
+  # password here. oidc below is SEED-ONLY (first boot); afterwards edit it under
+  # Settings → Access & sign-in.
   # Reset a lost admin:  control-plane reset-admin --username admin
   enabled: true                # require login for the API + UI (enforced by default)
-  session_ttl: "24h"           # seed only
+  session_ttl: "24h"           # how long a sign-in lasts, read every start (MAZEDNS_SESSION_TTL)
   oidc:                        # Authentik (or any OIDC provider) SSO — seed only
     enabled: false
     issuer: ""                 # e.g. https://authentik.example.com/application/o/mazedns/

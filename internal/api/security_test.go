@@ -43,7 +43,7 @@ func loginReq(body, xfp string) *http.Request {
 // 429 with Retry-After.
 func TestLoginRateLimited(t *testing.T) {
 	s, _ := newAuthServer(t)
-	s.applyCPSettings(store.CPSettings{SessionTTLSec: 3600, LoginRateAttempts: 2, LoginRateWindowSec: 60})
+	s.applyCPSettings(store.CPSettings{LoginRateAttempts: 2, LoginRateWindowSec: 60})
 
 	body := `{"username":"admin","password":"wrong-password-1"}`
 	codes := []int{}
@@ -64,7 +64,7 @@ func TestLoginRateLimited(t *testing.T) {
 // Finding #2: with the limit disabled (0), attempts are never throttled.
 func TestLoginRateDisabled(t *testing.T) {
 	s, _ := newAuthServer(t)
-	s.applyCPSettings(store.CPSettings{SessionTTLSec: 3600, LoginRateAttempts: 0, LoginRateWindowSec: 60})
+	s.applyCPSettings(store.CPSettings{LoginRateAttempts: 0, LoginRateWindowSec: 60})
 	for i := 0; i < 20; i++ {
 		rr := httptest.NewRecorder()
 		s.login(rr, loginReq(`{"username":"admin","password":"wrong"}`, ""))

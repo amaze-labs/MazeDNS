@@ -160,6 +160,15 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 // --- Small layout pieces -------------------------------------------------------
 
+// formatTTL says a session lifetime in the largest whole unit: "30 days",
+// "24 hours", "90 minutes".
+function formatTTL(sec: number): string {
+  const unit = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+  if (sec % 86400 === 0 && sec >= 2 * 86400) return unit(sec / 86400, 'day')
+  if (sec % 3600 === 0) return unit(sec / 3600, 'hour')
+  return unit(Math.round(sec / 60), 'minute')
+}
+
 // Group is one block of a settings section: title and a one-line explanation on
 // the left, the controls on the right (stacked on narrow screens).
 // externalContacts lists, in plain words, what the classifier will contact
@@ -308,6 +317,7 @@ export default function Settings({ onClassifierChange }: { onClassifierChange?: 
   const [oidcHasSecret, setOidcHasSecret] = useState(false)
   // Live SSO state from the server: switched on is not the same as working.
   const [oidcStatus, setOidcStatus] = useState<OIDCStatus | null>(null)
+  const [sessionTTL, setSessionTTL] = useState(0)
   const [ssoOpen, setSsoOpen] = useState(false)
   const [hasMetricsToken, setHasMetricsToken] = useState(false)
   const [newScrapeToken, setNewScrapeToken] = useState('')
@@ -360,6 +370,7 @@ export default function Settings({ onClassifierChange }: { onClassifierChange?: 
         setOidcHasSecret(r.oidc_has_client_secret)
         setOidcStatus(r.oidc_status ?? null)
         setHasMetricsToken(r.has_metrics_scrape_token)
+        setSessionTTL(r.session_ttl_sec ?? 0)
         setSaved((p) => ({ ...p, cp: r.settings }))
       })
       .catch((e) => {
@@ -1342,16 +1353,8 @@ export default function Settings({ onClassifierChange }: { onClassifierChange?: 
         </div>
       </Group>
 
-      <Group title="Sessions" desc="How long a sign-in lasts and how hard guessing is.">
-        <div className="row3">
-          <Field label="Stay signed in for (hours)">
-            <input
-              type="number"
-              min={1}
-              value={Math.round(cp.session_ttl_sec / 3600)}
-              onChange={(e) => setCp({ ...cp, session_ttl_sec: Math.max(1, Number(e.target.value)) * 3600 })}
-            />
-          </Field>
+      <Group title="Sessions" desc="How hard guessing is, and what a sign-in asks for.">
+        <div className="row2">
           <Field label="Sign-in attempts allowed" hint="0 = no limit">
             <input
               type="number"
@@ -1369,7 +1372,12 @@ export default function Settings({ onClassifierChange }: { onClassifierChange?: 
             />
           </Field>
         </div>
-        <p className="hint">Failed and successful sign-ins are throttled per source address and per username.</p>
+        <p className="hint">
+          Failed and successful sign-ins are throttled per source address and per username.
+          {sessionTTL > 0 && <> A sign-in lasts {formatTTL(sessionTTL)} from the moment it is made</>}
+          {sessionTTL > 0 ? ', set' : ' How long a sign-in lasts is set'} with <code>MAZEDNS_SESSION_TTL</code> on the
+          control plane.
+        </p>
         <Toggle
           label="Require two-factor sign-in for local accounts"
           desc="Accounts without it set it up right after their next password sign-in, and can’t turn it off. Single sign-on accounts follow your identity provider."

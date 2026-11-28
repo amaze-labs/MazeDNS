@@ -148,13 +148,16 @@ type API struct {
 	Port    int    `yaml:"port"`
 }
 
-// Auth configures authentication for the control plane and UI. Enabled is
-// bootstrap; SessionTTL and OIDC are seed-only (they populate the DB on first boot
-// and are edited in the UI thereafter). The first admin is created by the setup
-// wizard, not from config — Admin is retained only so an older file that still has
-// an `auth.admin:` block parses without error.
+// Auth configures authentication for the control plane and UI. Enabled and
+// SessionTTL are read on every start; OIDC is seed-only (it populates the DB on
+// first boot and is edited in the UI thereafter). The first admin is created by
+// the setup wizard, not from config — Admin is retained only so an older file
+// that still has an `auth.admin:` block parses without error.
 type Auth struct {
-	Enabled    bool           `yaml:"enabled"`
+	Enabled bool `yaml:"enabled"`
+	// SessionTTL is how long a sign-in lasts, counted from the sign-in and never
+	// renewed while used, so a stolen cookie still expires. MAZEDNS_SESSION_TTL;
+	// DefaultSessionTTL when unset or not positive.
 	SessionTTL Duration       `yaml:"session_ttl"`
 	Admin      AdminBootstrap `yaml:"admin"` // deprecated/ignored: use the setup wizard or `reset-admin`
 	OIDC       OIDC           `yaml:"oidc"`
@@ -290,6 +293,9 @@ type Log struct {
 	FlushInterval Duration `yaml:"flush_interval"`
 }
 
+// DefaultSessionTTL is Auth.SessionTTL when nothing sets it.
+const DefaultSessionTTL = 24 * time.Hour
+
 // DefaultFlushInterval and MinFlushInterval bound Log.FlushInterval. Below a
 // resolver sync (30s) writing more often brings no fresher data.
 const (
@@ -347,7 +353,7 @@ func Default() Config {
 		API: API{Enabled: true, Address: "127.0.0.1", Port: 8080},
 		Auth: Auth{
 			Enabled:    true,
-			SessionTTL: Duration(24 * time.Hour),
+			SessionTTL: Duration(DefaultSessionTTL),
 		},
 		Classifier: Classifier{
 			Endpoint:   "http://localhost:11434/v1",
@@ -483,6 +489,12 @@ func Load(path string) (Config, error) {
 			cfg.Cluster.KeyGrace = Duration(d)
 		}
 	}
+	// Control plane: how long a sign-in lasts.
+	if v := os.Getenv("MAZEDNS_SESSION_TTL"); v != "" {
+		if d, err := time.ParseDuration(v); err == nil {
+			cfg.Auth.SessionTTL = Duration(d)
+		}
+	}
 	// Control plane: how often shipped query logs are written.
 	if v := os.Getenv("MAZEDNS_QUERYLOG_FLUSH_INTERVAL"); v != "" {
 		if d, err := time.ParseDuration(v); err == nil {
@@ -518,6 +530,9 @@ func Load(path string) (Config, error) {
 		cfg.Classifier.APIKey = v
 	}
 	applyOIDCEnv(&cfg.Auth.OIDC)
+	if cfg.Auth.SessionTTL.Std() <= 0 {
+		cfg.Auth.SessionTTL = Duration(DefaultSessionTTL)
+	}
 	switch d := cfg.Log.FlushInterval.Std(); {
 	case d <= 0:
 		cfg.Log.FlushInterval = Duration(DefaultFlushInterval)

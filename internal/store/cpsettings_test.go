@@ -21,17 +21,17 @@ func openTestStore(t *testing.T) *Store {
 func TestEnsureCPSettingsSeedsOnce(t *testing.T) {
 	s := openTestStore(t)
 
-	seeded, err := s.EnsureCPSettings(CPSettings{SessionTTLSec: 3600, RequireApproval: true})
+	seeded, err := s.EnsureCPSettings(CPSettings{KeyGraceSec: 3600, RequireApproval: true})
 	if err != nil || !seeded {
 		t.Fatalf("first seed: seeded=%v err=%v", seeded, err)
 	}
 	// A second Ensure with DIFFERENT values must NOT overwrite (env ignored after init).
-	seeded, err = s.EnsureCPSettings(CPSettings{SessionTTLSec: 99, RequireApproval: false})
+	seeded, err = s.EnsureCPSettings(CPSettings{KeyGraceSec: 99, RequireApproval: false})
 	if err != nil || seeded {
 		t.Fatalf("second seed should be a no-op: seeded=%v err=%v", seeded, err)
 	}
 	got := s.LoadCPSettings(CPSettings{})
-	if got.SessionTTLSec != 3600 || !got.RequireApproval {
+	if got.KeyGraceSec != 3600 || !got.RequireApproval {
 		t.Fatalf("stored settings changed after re-seed: %+v", got)
 	}
 }

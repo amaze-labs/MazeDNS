@@ -24,7 +24,6 @@ const (
 // cpSettingsDefaults returns the baseline used when nothing is stored yet.
 func cpSettingsDefaults() store.CPSettings {
 	return store.CPSettings{
-		SessionTTLSec:      24 * 3600,
 		LoginRateAttempts:  defaultLoginRateAttempts,
 		LoginRateWindowSec: int(defaultLoginRateWindow.Seconds()),
 	}
@@ -44,7 +43,17 @@ func (s *Server) getCPSettings(w http.ResponseWriter, _ *http.Request) {
 		"oidc_has_client_secret":   hasSecret,
 		"has_metrics_scrape_token": hasScrapeToken,
 		"oidc_status":              s.oidcStatus(),
+		"session_ttl_sec":          s.sessionTTLSec(),
 	})
+}
+
+// sessionTTLSec is how long a sign-in lasts, in seconds (MAZEDNS_SESSION_TTL),
+// shown read-only next to the sign-in settings. 0 when auth is off.
+func (s *Server) sessionTTLSec() int64 {
+	if !s.authEnabled || s.auth == nil {
+		return 0
+	}
+	return int64(s.auth.SessionTTL().Seconds())
 }
 
 // oidcStatus is the live SSO state for the access settings (admin-only: it may
@@ -75,12 +84,6 @@ func (s *Server) putCPSettings(w http.ResponseWriter, r *http.Request) {
 	in.AdvertiseAddr = strings.TrimSpace(in.AdvertiseAddr)
 	if in.OIDC.ClientSecret == "" {
 		in.OIDC.ClientSecret = cur.OIDC.ClientSecret
-	}
-	if in.SessionTTLSec <= 0 {
-		in.SessionTTLSec = cur.SessionTTLSec
-	}
-	if in.SessionTTLSec <= 0 {
-		in.SessionTTLSec = 24 * 3600
 	}
 	if in.KeyMaxAgeSec < 0 {
 		in.KeyMaxAgeSec = 0
@@ -141,13 +144,10 @@ func (s *Server) putCPSettings(w http.ResponseWriter, r *http.Request) {
 // restart.
 func (s *Server) ApplyCPSettings(c store.CPSettings) { s.applyCPSettings(c) }
 
-// applyCPSettings pushes runtime settings into the live services (auth session
-// TTL, cluster enrollment policy, login rate limits). advertise_addr is mirrored
+// applyCPSettings pushes runtime settings into the live services (cluster
+// enrollment policy, login rate limits). advertise_addr is mirrored
 // to app_meta inside SaveCPSettings, which the enrollment path reads directly.
 func (s *Server) applyCPSettings(c store.CPSettings) {
-	if s.auth != nil {
-		s.auth.SetSessionTTL(time.Duration(c.SessionTTLSec) * time.Second)
-	}
 	keyMaxAge := time.Duration(c.KeyMaxAgeSec) * time.Second
 	if keyMaxAge == 0 {
 		keyMaxAge = 30 * 24 * time.Hour // server default when unset
@@ -210,9 +210,6 @@ func oidcChanged(a, b store.OIDCSettings) bool {
 // cpSettingsDiff summarizes which setting groups changed (never secret values).
 func cpSettingsDiff(a, b store.CPSettings) string {
 	var ch []string
-	if a.SessionTTLSec != b.SessionTTLSec {
-		ch = append(ch, fmt.Sprintf("session_ttl=%ds", b.SessionTTLSec))
-	}
 	if oidcChanged(a.OIDC, b.OIDC) {
 		ch = append(ch, fmt.Sprintf("sso(enabled=%t)", b.OIDC.Enabled))
 	}

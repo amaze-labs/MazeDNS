@@ -7,7 +7,7 @@ import (
 
 // cpSettingsKey holds the control-plane runtime settings (JSON) in app_meta —
 // everything the operator configures through the UI that used to live in env/YAML:
-// SSO/OIDC, auth session TTL, cluster policy, and the query-log toggle. Resolver,
+// SSO/OIDC, cluster policy, and the query-log toggle. Resolver,
 // classifier, and metrics/logs export settings have their own stores; this blob
 // covers the remainder so the control plane is fully GUI-configurable.
 const cpSettingsKey = "cp_settings"
@@ -43,8 +43,7 @@ type OIDCSettings struct {
 
 // CPSettings is the control-plane's UI-editable runtime configuration.
 type CPSettings struct {
-	SessionTTLSec int          `json:"session_ttl_sec"` // auth session lifetime (seconds)
-	OIDC          OIDCSettings `json:"oidc"`
+	OIDC OIDCSettings `json:"oidc"`
 	// Cluster policy.
 	RequireApproval bool   `json:"require_approval"`
 	KeyMaxAgeSec    int64  `json:"key_max_age_sec"` // 0 = default (server applies 30d)
@@ -159,7 +158,7 @@ func (s *Store) CompleteSetup(p SetupParams) (bool, error) {
 		}
 	}
 	if p.OIDC != nil {
-		cur := s.LoadCPSettings(CPSettings{SessionTTLSec: 24 * 3600})
+		cur := s.LoadCPSettings(CPSettings{})
 		cur.OIDC = *p.OIDC
 		b, err := json.Marshal(cur)
 		if err != nil {

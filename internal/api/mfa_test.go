@@ -278,7 +278,7 @@ func auditHas(t *testing.T, st *store.Store, action string) bool {
 // on code guesses, even with the login rate limit turned off.
 func TestMFAGuessLimitAcrossChallenges(t *testing.T) {
 	s, _ := newAuthServer(t)
-	s.applyCPSettings(store.CPSettings{SessionTTLSec: 3600, LoginRateAttempts: 0, LoginRateWindowSec: 60})
+	s.applyCPSettings(store.CPSettings{LoginRateAttempts: 0, LoginRateWindowSec: 60})
 	c := &mfaClient{t: t, s: s}
 	c.login("admin", "correcthorse7")
 	secret, _ := c.enroll()
@@ -308,7 +308,7 @@ func TestMFAGuessLimitAcrossChallenges(t *testing.T) {
 // must not reset the per-account count of code guesses.
 func TestMFAGuessLimitSurvivesLoginSweeps(t *testing.T) {
 	s, _ := newAuthServer(t)
-	s.applyCPSettings(store.CPSettings{SessionTTLSec: 3600, LoginRateAttempts: 100, LoginRateWindowSec: 1})
+	s.applyCPSettings(store.CPSettings{LoginRateAttempts: 100, LoginRateWindowSec: 1})
 	c := &mfaClient{t: t, s: s}
 	c.login("admin", "correcthorse7")
 	c.enroll() // one guess

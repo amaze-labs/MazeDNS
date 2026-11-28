@@ -333,7 +333,6 @@ export interface SetupCompleteRequest {
   oidc?: OIDCSettings
 }
 export interface CPSettings {
-  session_ttl_sec: number
   oidc: OIDCSettings
   require_approval: boolean
   key_max_age_sec: number
@@ -708,6 +707,8 @@ export const api = {
         oidc_has_client_secret: boolean
         has_metrics_scrape_token: boolean
         oidc_status?: OIDCStatus
+        // How long a sign-in lasts (MAZEDNS_SESSION_TTL), read-only.
+        session_ttl_sec?: number
       }>,
     ),
   saveCPSettings: (s: CPSettings) =>

@@ -542,7 +542,11 @@ The UI and API require login by default. On first run the control plane opens a
 setup wizard where you create the first admin (or configure SSO) — there are no
 `MAZEDNS_ADMIN_*` env vars. Lost the password? Reset it with the
 `control-plane reset-admin` CLI. Passwords are argon2id-hashed and sessions are
-server-side and revocable. Roles: **admin** (full) and **readonly** (GET only).
+server-side and revocable. A sign-in lasts 24 hours from the moment it is made and
+isn't extended while you use the UI; set `MAZEDNS_SESSION_TTL` on the control plane
+for a longer one (e.g. `720h` for 30 days, see
+[configuration.md](configuration.md#control-plane)). Roles: **admin** (full) and
+**readonly** (GET only).
 
 Configure single sign-on in the setup wizard or later under **Settings → Access &
 sign-in**: paste the issuer URL, client ID/secret, and the admin email or group. You can

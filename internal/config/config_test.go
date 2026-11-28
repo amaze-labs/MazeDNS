@@ -316,3 +316,28 @@ func TestQueryLogFlushInterval(t *testing.T) {
 		}
 	}
 }
+
+// A sign-in lasts 24 hours unless MAZEDNS_SESSION_TTL says otherwise; an
+// unparsable or non-positive value keeps the default.
+func TestSessionTTL(t *testing.T) {
+	for _, tc := range []struct {
+		env  string
+		want time.Duration
+	}{
+		{"", 24 * time.Hour},
+		{"720h", 720 * time.Hour},
+		{"30m", 30 * time.Minute},
+		{"0s", 24 * time.Hour},
+		{"-1h", 24 * time.Hour},
+		{"a month", 24 * time.Hour},
+	} {
+		t.Setenv("MAZEDNS_SESSION_TTL", tc.env)
+		cfg, err := Load(writeConfig(t, minimalConfig))
+		if err != nil {
+			t.Fatalf("%q: load: %v", tc.env, err)
+		}
+		if got := cfg.Auth.SessionTTL.Std(); got != tc.want {
+			t.Errorf("%q: session ttl = %v, want %v", tc.env, got, tc.want)
+		}
+	}
+}

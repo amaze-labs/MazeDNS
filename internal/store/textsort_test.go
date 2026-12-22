@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -25,7 +26,7 @@ func TestTextSortsAreBytewise(t *testing.T) {
 	}
 	column := func(sort string, get func(QueryLogEntry) string) []string {
 		t.Helper()
-		rows, _, err := s.SearchQueryLog(QueryLogQuery{Sort: sort})
+		rows, _, err := s.SearchQueryLog(context.Background(), QueryLogQuery{Sort: sort})
 		if err != nil {
 			t.Fatal(err)
 		}

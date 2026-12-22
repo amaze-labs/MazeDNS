@@ -63,7 +63,7 @@ export default function Clients() {
     let alive = true
     setLoading(true)
     const fetchRows = () => {
-      api
+      const list = api
         .clientList(hours, focus, LIST_MAX)
         .then((r) => {
           if (!alive) return
@@ -75,13 +75,13 @@ export default function Clients() {
         .catch((e) => alive && setErr(e.message))
       // Exact window figures (distinct clients, blocked share) come from the
       // window summary, so they stay right however many clients there are.
-      api
+      const summary = api
         .insights(hours, focus)
         .then((i) => alive && setWin({ clients: i.unique_clients, totals: i.totals }))
         .catch(() => alive && setWin(null))
+      return Promise.all([list, summary])
     }
-    fetchRows()
-    const stop = pollWhileVisible(fetchRows, 15000)
+    const stop = pollWhileVisible(fetchRows, 15000, fetchRows())
     return () => {
       alive = false
       stop()

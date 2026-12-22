@@ -1,5 +1,7 @@
 package store
 
+import "context"
+
 // Per-client query-log aggregations powering the Clients tab. The master's
 // query_log is already cluster-wide (workers ship their entries via
 // InsertNodeQueryLog), so these need no cluster merge — just an optional node
@@ -18,12 +20,12 @@ type ClientRow struct {
 // filter), up to limit (200 when out of 1..1000). Like the dashboard's top
 // clients, the counts come from client_rollup, so the window starts on the
 // hour; see clientListQuery.
-func (s *Store) ClientList(sinceMs int64, limit int, nodes []string) ([]ClientRow, error) {
+func (s *Store) ClientList(ctx context.Context, sinceMs int64, limit int, nodes []string) ([]ClientRow, error) {
 	if limit <= 0 || limit > 1000 {
 		limit = 200
 	}
 	q, args := clientListQuery(sinceMs, limit, nodes)
-	rows, err := s.read.Query(q, args...)
+	rows, err := s.read.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +59,7 @@ type ClientDetail struct {
 
 // ClientDetailStats gathers every per-client breakdown for one client since
 // sinceMs (with the optional node filter). Slices are never nil.
-func (s *Store) ClientDetailStats(client string, sinceMs int64, nodes []string) (ClientDetail, error) {
+func (s *Store) ClientDetailStats(ctx context.Context, client string, sinceMs int64, nodes []string) (ClientDetail, error) {
 	d := ClientDetail{Actions: []CategoryCount{}, Categories: []CategoryCount{}, Content: []CategoryCount{}, TopDomains: []DomainStat{}, TopBlocked: []DomainStat{}}
 	nf, nargs := nodeFilterSQL(nodes)
 	// Base args shared by every query: ts lower-bound, the node filter, the client.
@@ -68,7 +70,7 @@ func (s *Store) ClientDetailStats(client string, sinceMs int64, nodes []string) 
 	where := ` FROM query_log WHERE ts >= ?` + nf + ` AND client = ?`
 
 	// Per-action totals + unique domains + avg latency + last seen, in one pass.
-	err := s.read.QueryRow(
+	err := s.read.QueryRowContext(ctx,
 		`SELECT
 		   COUNT(*),
 		   COALESCE(SUM(action='blocked'), 0),
@@ -88,33 +90,33 @@ func (s *Store) ClientDetailStats(client string, sinceMs int64, nodes []string) 
 	}
 
 	// Action breakdown (all traffic) for the donut.
-	if d.Actions, err = scanCategoryCounts(s, `SELECT action, COUNT(*)`+where+` GROUP BY action ORDER BY COUNT(*) DESC`, base()); err != nil {
+	if d.Actions, err = scanCategoryCounts(ctx, s, `SELECT action, COUNT(*)`+where+` GROUP BY action ORDER BY COUNT(*) DESC`, base()); err != nil {
 		return d, err
 	}
 	// Blocked-by-category for the bar (mirrors BlockedByCategory's empty->custom).
 	catArgs := base()
-	if d.Categories, err = scanCategoryCounts(s,
+	if d.Categories, err = scanCategoryCounts(ctx, s,
 		`SELECT CASE WHEN category='' THEN 'custom' ELSE category END AS cat, COUNT(*)`+where+
 			` AND action='blocked' GROUP BY cat ORDER BY COUNT(*) DESC`, catArgs); err != nil {
 		return d, err
 	}
-	if d.Content, err = scanCategoryCounts(s,
+	if d.Content, err = scanCategoryCounts(ctx, s,
 		`SELECT content_category, COUNT(*)`+where+` AND content_category <> '' GROUP BY content_category ORDER BY COUNT(*) DESC`, base()); err != nil {
 		return d, err
 	}
 	// Top queried + top blocked domains.
-	if d.TopDomains, err = scanDomainStats(s, `SELECT name, COUNT(*) c`+where+` GROUP BY name ORDER BY c DESC LIMIT 10`, base()); err != nil {
+	if d.TopDomains, err = scanDomainStats(ctx, s, `SELECT name, COUNT(*) c`+where+` GROUP BY name ORDER BY c DESC LIMIT 10`, base()); err != nil {
 		return d, err
 	}
-	if d.TopBlocked, err = scanDomainStats(s, `SELECT name, COUNT(*) c`+where+` AND action='blocked' GROUP BY name ORDER BY c DESC LIMIT 10`, base()); err != nil {
+	if d.TopBlocked, err = scanDomainStats(ctx, s, `SELECT name, COUNT(*) c`+where+` AND action='blocked' GROUP BY name ORDER BY c DESC LIMIT 10`, base()); err != nil {
 		return d, err
 	}
 	return d, nil
 }
 
 // scanCategoryCounts runs a "label, count" query into []CategoryCount.
-func scanCategoryCounts(s *Store, query string, args []any) ([]CategoryCount, error) {
-	rows, err := s.read.Query(query, args...)
+func scanCategoryCounts(ctx context.Context, s *Store, query string, args []any) ([]CategoryCount, error) {
+	rows, err := s.read.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -131,8 +133,8 @@ func scanCategoryCounts(s *Store, query string, args []any) ([]CategoryCount, er
 }
 
 // scanDomainStats runs a "name, count" query into []DomainStat.
-func scanDomainStats(s *Store, query string, args []any) ([]DomainStat, error) {
-	rows, err := s.read.Query(query, args...)
+func scanDomainStats(ctx context.Context, s *Store, query string, args []any) ([]DomainStat, error) {
+	rows, err := s.read.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

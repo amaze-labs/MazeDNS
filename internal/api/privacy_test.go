@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -34,7 +35,7 @@ func TestClusterLogAppliesPrivacy(t *testing.T) {
 	if strings.Join(queued, ",") != "www.google.com." {
 		t.Errorf("classifier got %v, want the real name", queued)
 	}
-	got, _, err := st.SearchQueryLog(store.QueryLogQuery{Limit: 10})
+	got, _, err := st.SearchQueryLog(context.Background(), store.QueryLogQuery{Limit: 10})
 	if err != nil || len(got) != 1 {
 		t.Fatalf("stored %v, %v", got, err)
 	}

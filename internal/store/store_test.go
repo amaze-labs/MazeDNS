@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 	"time"
@@ -51,11 +52,11 @@ func TestRulesRewritesAndLog(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	recent, total, err := s.SearchQueryLog(QueryLogQuery{Limit: 10})
+	recent, total, err := s.SearchQueryLog(context.Background(), QueryLogQuery{Limit: 10})
 	if err != nil || total != 1 || len(recent) != 1 || recent[0].Action != "blocked" {
 		t.Fatalf("unexpected query log: %+v total=%d err=%v", recent, total, err)
 	}
-	if n, _ := s.CountQueryLog(); n != 1 {
+	if n, _ := s.CountQueryLog(context.Background()); n != 1 {
 		t.Fatalf("count=%d want 1", n)
 	}
 }

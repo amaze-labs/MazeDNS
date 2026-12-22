@@ -1,6 +1,7 @@
 package privacy
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -142,7 +143,7 @@ func TestScrubHistoryOnLevelRaise(t *testing.T) {
 	if err := s.Scrub(now); err != nil {
 		t.Fatal(err)
 	}
-	res, _, err := st.SearchQueryLog(store.QueryLogQuery{Limit: 100})
+	res, _, err := st.SearchQueryLog(context.Background(), store.QueryLogQuery{Limit: 100})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +165,7 @@ func TestScrubHistoryOnLevelRaise(t *testing.T) {
 	}
 
 	// The rollup carries no address older than the window, and keeps its counts.
-	top, err := st.RollupTopClients(0, 10, nil)
+	top, err := st.RollupTopClients(context.Background(), 0, 10, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +184,7 @@ func TestScrubHistoryOnLevelRaise(t *testing.T) {
 	if err := s.Scrub(now); err != nil {
 		t.Fatal(err)
 	}
-	res2, _, _ := st.SearchQueryLog(store.QueryLogQuery{Limit: 100})
+	res2, _, _ := st.SearchQueryLog(context.Background(), store.QueryLogQuery{Limit: 100})
 	for i := range res {
 		if res[i].Client != res2[i].Client {
 			t.Errorf("second scrub changed a pseudonym: %q -> %q", res[i].Client, res2[i].Client)
@@ -205,10 +206,10 @@ func TestScrubAnonymous(t *testing.T) {
 	if err := s.Scrub(now); err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := st.CountQueryLog(); n != 0 {
+	if n, _ := st.CountQueryLog(context.Background()); n != 0 {
 		t.Errorf("anonymous mode kept %d entries", n)
 	}
-	sum, err := st.RollupSummary(0, nil)
+	sum, err := st.RollupSummary(context.Background(), 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

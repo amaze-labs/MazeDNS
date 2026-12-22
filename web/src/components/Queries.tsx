@@ -210,8 +210,7 @@ export default function Queries() {
           if (page > last) setPage(last)
         })
         .catch((e) => alive && setErr(e.message))
-    fetchLog()
-    const stop = pollWhileVisible(fetchLog, 8000)
+    const stop = pollWhileVisible(fetchLog, 8000, fetchLog())
     return () => {
       alive = false
       stop()
@@ -225,17 +224,18 @@ export default function Queries() {
     let alive = true
     const base = { limit: 1, search, nodes: focus, qtype, content: category, ...upstream, hours }
     const fetchCounts = () =>
-      Promise.all([api.queryLog(base), ...ACTIONS.map((a) => api.queryLog({ ...base, action: a }))])
-        .then(([all, ...per]) => {
-          if (!alive) return
-          const c: Record<string, number> = { '': all.total }
-          ACTIONS.forEach((a, i) => (c[a] = per[i].total))
-          setCounts(c)
-        })
-        .catch(() => alive && setCounts(null))
+      // allSettled: the poll must wait for every count, not only until one fails.
+      Promise.allSettled([api.queryLog(base), ...ACTIONS.map((a) => api.queryLog({ ...base, action: a }))]).then((results) => {
+        if (!alive) return
+        const totals = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value.total] : []))
+        if (totals.length < results.length) return setCounts(null)
+        const [all, ...per] = totals
+        const c: Record<string, number> = { '': all }
+        ACTIONS.forEach((a, i) => (c[a] = per[i]))
+        setCounts(c)
+      })
     setCounts(null)
-    fetchCounts()
-    const stop = pollWhileVisible(fetchCounts, 30000)
+    const stop = pollWhileVisible(fetchCounts, 30000, fetchCounts())
     return () => {
       alive = false
       stop()

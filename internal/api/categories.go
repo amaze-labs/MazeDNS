@@ -141,7 +141,7 @@ func (s *Server) afterCategoryChange() {
 func (s *Server) getContentTraffic(w http.ResponseWriter, r *http.Request) {
 	hours := clampHours(r.URL.Query().Get("hours"))
 	since := time.Now().Add(-windowDur(hours)).UnixMilli()
-	out, err := s.store.RollupByCategory(since, parseNodes(r))
+	out, err := s.store.RollupByCategory(r.Context(), since, parseNodes(r))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return

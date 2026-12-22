@@ -1563,13 +1563,13 @@ func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
 // getStats returns cluster-wide lifetime counters, summed across every agent from
 // the materialized rollups. The control plane doesn't resolve, so these come from
 // the ingested query log rather than a local resolver (which would read zero).
-func (s *Server) getStats(w http.ResponseWriter, _ *http.Request) {
-	summary, err := s.store.RollupSummary(0, nil)
+func (s *Server) getStats(w http.ResponseWriter, r *http.Request) {
+	summary, err := s.store.RollupSummary(r.Context(), 0, nil)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	logged, _ := s.store.CountQueryLog()
+	logged, _ := s.store.CountQueryLog(r.Context())
 	t := summary.Totals
 	writeJSON(w, http.StatusOK, map[string]any{
 		"total":     t.Total,
@@ -1589,7 +1589,7 @@ func (s *Server) getTimeSeries(w http.ResponseWriter, r *http.Request) {
 		step = 60
 	}
 	since := time.Now().Add(-windowDur(hours)).UnixMilli()
-	points, err := s.store.RollupTimeSeries(since, step, parseNodes(r))
+	points, err := s.store.RollupTimeSeries(r.Context(), since, step, parseNodes(r))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -1609,7 +1609,7 @@ func (s *Server) getLatency(w http.ResponseWriter, r *http.Request) {
 		step = 60
 	}
 	since := time.Now().Add(-windowDur(hours)).UnixMilli()
-	points, names, err := s.store.RollupLatency(since, step, parseNodes(r))
+	points, names, err := s.store.RollupLatency(r.Context(), since, step, parseNodes(r))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -1626,7 +1626,7 @@ func (s *Server) getLatency(w http.ResponseWriter, r *http.Request) {
 func (s *Server) getCategories(w http.ResponseWriter, r *http.Request) {
 	hours := clampHours(r.URL.Query().Get("hours"))
 	since := time.Now().Add(-windowDur(hours)).UnixMilli()
-	cats, err := s.store.BlockedByCategory(since, parseNodes(r))
+	cats, err := s.store.BlockedByCategory(r.Context(), since, parseNodes(r))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -1648,12 +1648,12 @@ func (s *Server) getInsights(w http.ResponseWriter, r *http.Request) {
 	// Served from the materialized rollups so any window reads small pre-aggregated
 	// tables instead of scanning the raw query_log. Top domains are loaded lazily
 	// (see getTopDomains) since they need the raw log.
-	summary, err := s.store.RollupSummary(since, nodes)
+	summary, err := s.store.RollupSummary(r.Context(), since, nodes)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	byNode, err := s.store.RollupByNode(since, nodes)
+	byNode, err := s.store.RollupByNode(r.Context(), since, nodes)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -1661,7 +1661,7 @@ func (s *Server) getInsights(w http.ResponseWriter, r *http.Request) {
 	if byNode == nil {
 		byNode = []store.NodeQueryCount{}
 	}
-	clients, err := s.store.RollupTopClients(since, 12, nodes)
+	clients, err := s.store.RollupTopClients(r.Context(), since, 12, nodes)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -1669,7 +1669,7 @@ func (s *Server) getInsights(w http.ResponseWriter, r *http.Request) {
 	if clients == nil {
 		clients = []store.ClientStat{}
 	}
-	byUpstream, err := s.store.RollupByUpstream(since, nodes)
+	byUpstream, err := s.store.RollupByUpstream(r.Context(), since, nodes)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -1697,12 +1697,12 @@ func (s *Server) getTopDomains(w http.ResponseWriter, r *http.Request) {
 	hours := clampHours(r.URL.Query().Get("hours"))
 	since := time.Now().Add(-windowDur(hours)).UnixMilli()
 	nodes := parseNodes(r)
-	queried, err := s.store.TopDomains(since, 12, false, nodes)
+	queried, err := s.store.TopDomains(r.Context(), since, 12, false, nodes)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	blocked, err := s.store.TopDomains(since, 12, true, nodes)
+	blocked, err := s.store.TopDomains(r.Context(), since, 12, true, nodes)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -1867,7 +1867,7 @@ func (s *Server) getQueryLog(w http.ResponseWriter, r *http.Request) {
 	if h, _ := strconv.ParseFloat(q.Get("hours"), 64); h > 0 {
 		sinceMs = time.Now().Add(-windowDur(h)).UnixMilli()
 	}
-	entries, total, err := s.store.SearchQueryLog(store.QueryLogQuery{
+	entries, total, err := s.store.SearchQueryLog(r.Context(), store.QueryLogQuery{
 		Search:   strings.TrimSpace(q.Get("search")),
 		Action:   strings.TrimSpace(q.Get("action")),
 		QType:    strings.TrimSpace(q.Get("qtype")),

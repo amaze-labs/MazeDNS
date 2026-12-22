@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"path/filepath"
 	"sort"
 	"testing"
@@ -62,7 +63,7 @@ func TestAgentStoreDropsQueryLogIndexes(t *testing.T) {
 	if err := s.DeleteQueryLogThrough(maxID); err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := s.CountQueryLog(); n != 0 {
+	if n, _ := s.CountQueryLog(context.Background()); n != 0 {
 		t.Fatalf("after delete: %d rows left", n)
 	}
 	_ = s.Close()

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -54,7 +55,7 @@ func TestIngestBufferCoalesces(t *testing.T) {
 	b.Add("r1", nodeEntries(3))
 	b.Add("r2", nodeEntries(2))
 	b.Add("r1", nodeEntries(1))
-	if n, _ := s.CountQueryLog(); n != 0 {
+	if n, _ := s.CountQueryLog(context.Background()); n != 0 {
 		t.Fatalf("%d rows written before a flush, want 0", n)
 	}
 	if b.Pending() != 6 {

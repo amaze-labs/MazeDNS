@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 	"time"
@@ -48,7 +49,7 @@ func TestWindowedTotals(t *testing.T) {
 
 func TestQueryLogActionFilter(t *testing.T) {
 	s := seedLog(t)
-	got, total, err := s.SearchQueryLog(QueryLogQuery{Action: "blocked", Limit: 50})
+	got, total, err := s.SearchQueryLog(context.Background(), QueryLogQuery{Action: "blocked", Limit: 50})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +66,7 @@ func TestQueryLogActionFilter(t *testing.T) {
 func TestQueryLogSort(t *testing.T) {
 	s := seedLog(t)
 	// Sort by elapsed_ms ascending: 1, 2, 3, 12, 25.
-	got, _, err := s.SearchQueryLog(QueryLogQuery{Sort: "ms", Limit: 50})
+	got, _, err := s.SearchQueryLog(context.Background(), QueryLogQuery{Sort: "ms", Limit: 50})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +78,7 @@ func TestQueryLogSort(t *testing.T) {
 		prev = e.ElapsedMS
 	}
 	// Descending.
-	desc, _, err := s.SearchQueryLog(QueryLogQuery{Sort: "ms", Desc: true, Limit: 1})
+	desc, _, err := s.SearchQueryLog(context.Background(), QueryLogQuery{Sort: "ms", Desc: true, Limit: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +89,7 @@ func TestQueryLogSort(t *testing.T) {
 
 func TestQueryLogTypeFilter(t *testing.T) {
 	s := seedLog(t)
-	got, total, err := s.SearchQueryLog(QueryLogQuery{QType: "AAAA", Limit: 50})
+	got, total, err := s.SearchQueryLog(context.Background(), QueryLogQuery{QType: "AAAA", Limit: 50})
 	if err != nil {
 		t.Fatal(err)
 	}

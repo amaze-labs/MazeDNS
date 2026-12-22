@@ -1,6 +1,7 @@
 package privacy
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -94,7 +95,7 @@ func TestScrubRareDomains(t *testing.T) {
 		t.Fatal(err)
 	}
 	names := func() map[string]int {
-		res, _, err := st.SearchQueryLog(store.QueryLogQuery{Limit: 100})
+		res, _, err := st.SearchQueryLog(context.Background(), store.QueryLogQuery{Limit: 100})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -136,7 +137,7 @@ func TestScrubRareDomainsWindowShortened(t *testing.T) {
 	if err := s.Scrub(now.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	res, _, err := st.SearchQueryLog(store.QueryLogQuery{Limit: 10})
+	res, _, err := st.SearchQueryLog(context.Background(), store.QueryLogQuery{Limit: 10})
 	if err != nil || len(res) != 1 {
 		t.Fatalf("got %v, %v", res, err)
 	}

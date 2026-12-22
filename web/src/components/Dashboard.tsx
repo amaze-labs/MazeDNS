@@ -354,8 +354,9 @@ export default function Dashboard() {
         api.protection().then((p) => alive && setProt(p), () => {}),
       ])
     }
-    tick().finally(() => alive && setUpdating(false))
-    const stop = pollWhileVisible(tick, POLL_MS)
+    const first = tick()
+    first.finally(() => alive && setUpdating(false))
+    const stop = pollWhileVisible(tick, POLL_MS, first)
     return () => {
       alive = false
       stop()
@@ -380,8 +381,7 @@ export default function Dashboard() {
         },
         (e: any) => alive && setTopErr(e?.message || 'Request failed'),
       )
-    tick()
-    const stop = pollWhileVisible(tick, TOP_POLL_MS)
+    const stop = pollWhileVisible(tick, TOP_POLL_MS, tick())
     return () => {
       alive = false
       stop()

@@ -118,8 +118,8 @@ export default function Logs() {
         setLoading(false)
       })
     }
-    fetchLogs()
-    const stop = following ? pollWhileVisible(fetchLogs, 5000) : () => {}
+    const first = fetchLogs()
+    const stop = following ? pollWhileVisible(fetchLogs, 5000, first) : () => {}
     return () => {
       alive = false
       stop()

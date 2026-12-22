@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"sort"
 	"time"
 )
@@ -121,13 +122,13 @@ func seriesBounds(sinceMs, step int64, now time.Time) (start, end int64) {
 // RollupTimeSeries returns per-bucket query counts from the rollup, re-bucketed to
 // stepSec, with empty buckets filled in. Mirrors QueryTimeSeries but reads the
 // pre-aggregated table instead of scanning query_log.
-func (s *Store) RollupTimeSeries(sinceMs int64, stepSec int, nodes []string) ([]SeriesPoint, error) {
+func (s *Store) RollupTimeSeries(ctx context.Context, sinceMs int64, stepSec int, nodes []string) ([]SeriesPoint, error) {
 	if stepSec <= 0 {
 		stepSec = 3600
 	}
 	step := int64(stepSec)
 	nf, nargs := nodeFilterSQL(nodes)
-	rows, err := s.read.Query(
+	rows, err := s.read.QueryContext(ctx,
 		`SELECT ((bucket*60)/?)*? AS b, action, SUM(cnt), SUM(lat_sum)
 		 FROM query_rollup WHERE bucket >= ?`+nf+` GROUP BY b, action`,
 		append([]any{step, step, sinceMs / 60000}, nargs...)...)
@@ -182,13 +183,13 @@ func (s *Store) RollupTimeSeries(sinceMs int64, stepSec int, nodes []string) ([]
 
 // RollupLatency returns mean latency per bucket (overall + per node) from the
 // rollup. Mirrors LatencyTimeSeries.
-func (s *Store) RollupLatency(sinceMs int64, stepSec int, nodes []string) ([]LatencyPoint, []string, error) {
+func (s *Store) RollupLatency(ctx context.Context, sinceMs int64, stepSec int, nodes []string) ([]LatencyPoint, []string, error) {
 	if stepSec <= 0 {
 		stepSec = 3600
 	}
 	step := int64(stepSec)
 	nf, nargs := nodeFilterSQL(nodes)
-	rows, err := s.read.Query(
+	rows, err := s.read.QueryContext(ctx,
 		`SELECT ((bucket*60)/?)*? AS b, CASE WHEN node='' THEN 'master' ELSE node END AS n,
 		        SUM(cnt), SUM(lat_sum)
 		 FROM query_rollup WHERE bucket >= ?`+nf+` GROUP BY b, n`,
@@ -252,10 +253,10 @@ func (s *Store) RollupLatency(sinceMs int64, stepSec int, nodes []string) ([]Lat
 
 // RollupSummary returns the windowed totals, unique-client count, and mean latency
 // from the rollups in two small reads. Mirrors WindowSummary.
-func (s *Store) RollupSummary(sinceMs int64, nodes []string) (WindowSummary, error) {
+func (s *Store) RollupSummary(ctx context.Context, sinceMs int64, nodes []string) (WindowSummary, error) {
 	nf, nargs := nodeFilterSQL(nodes)
 	var ws WindowSummary
-	rows, err := s.read.Query(
+	rows, err := s.read.QueryContext(ctx,
 		`SELECT action, SUM(cnt), SUM(lat_sum) FROM query_rollup WHERE bucket >= ?`+nf+` GROUP BY action`,
 		append([]any{sinceMs / 60000}, nargs...)...)
 	if err != nil {
@@ -292,7 +293,7 @@ func (s *Store) RollupSummary(sinceMs int64, nodes []string) (WindowSummary, err
 		ws.AvgLatencyMS = latSum / float64(ws.Totals.Total)
 	}
 	// Unique clients (hour granularity from client_rollup).
-	if err := s.read.QueryRow(
+	if err := s.read.QueryRowContext(ctx,
 		`SELECT COUNT(DISTINCT client) FROM client_rollup WHERE hour >= ?`+nf,
 		append([]any{sinceMs / 3600000}, nargs...)...).Scan(&ws.UniqueClients); err != nil {
 		return ws, err
@@ -301,9 +302,9 @@ func (s *Store) RollupSummary(sinceMs int64, nodes []string) (WindowSummary, err
 }
 
 // RollupByNode returns total/blocked per node from the rollup. Mirrors QueriesByNode.
-func (s *Store) RollupByNode(sinceMs int64, nodes []string) ([]NodeQueryCount, error) {
+func (s *Store) RollupByNode(ctx context.Context, sinceMs int64, nodes []string) ([]NodeQueryCount, error) {
 	nf, nargs := nodeFilterSQL(nodes)
-	rows, err := s.read.Query(
+	rows, err := s.read.QueryContext(ctx,
 		`SELECT CASE WHEN node='' THEN 'master' ELSE node END AS n,
 		        SUM(cnt), SUM(CASE WHEN action='blocked' THEN cnt ELSE 0 END)
 		 FROM query_rollup WHERE bucket >= ?`+nf+` GROUP BY n ORDER BY SUM(cnt) DESC`,
@@ -325,14 +326,14 @@ func (s *Store) RollupByNode(sinceMs int64, nodes []string) ([]NodeQueryCount, e
 
 // RollupTopClients returns the top clients by volume from the client_rollup.
 // Mirrors QueriesByClient.
-func (s *Store) RollupTopClients(sinceMs int64, limit int, nodes []string) ([]ClientStat, error) {
+func (s *Store) RollupTopClients(ctx context.Context, sinceMs int64, limit int, nodes []string) ([]ClientStat, error) {
 	if limit <= 0 {
 		limit = 10
 	}
 	nf, nargs := nodeFilterSQL(nodes)
 	args := append([]any{sinceMs / 3600000}, nargs...)
 	args = append(args, limit)
-	rows, err := s.read.Query(
+	rows, err := s.read.QueryContext(ctx,
 		`SELECT client, SUM(cnt) AS total, SUM(blocked)
 		 FROM client_rollup WHERE hour >= ?`+nf+`
 		 GROUP BY client ORDER BY total DESC LIMIT ?`, args...)
@@ -361,9 +362,9 @@ type UpstreamStat struct {
 
 // RollupByUpstream returns forwarded queries per (forwarder, upstream) since
 // sinceMs from the upstream rollup, busiest first.
-func (s *Store) RollupByUpstream(sinceMs int64, nodes []string) ([]UpstreamStat, error) {
+func (s *Store) RollupByUpstream(ctx context.Context, sinceMs int64, nodes []string) ([]UpstreamStat, error) {
 	nf, nargs := nodeFilterSQL(nodes)
-	rows, err := s.read.Query(
+	rows, err := s.read.QueryContext(ctx,
 		`SELECT forwarder, upstream, SUM(cnt), SUM(lat_sum)
 		 FROM upstream_rollup WHERE bucket >= ?`+nf+`
 		 GROUP BY forwarder, upstream ORDER BY SUM(cnt) DESC, forwarder COLLATE BINARY, upstream COLLATE BINARY`,

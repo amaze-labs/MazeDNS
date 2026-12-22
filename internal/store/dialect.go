@@ -131,6 +131,15 @@ func (d *dbh) QueryContext(ctx context.Context, q string, a ...any) (*sql.Rows, 
 	d.bumpIf(q)
 	return rows, err
 }
+
+// QueryRowContext is QueryRow bounded by ctx. It must exist: without it the
+// embedded *sql.DB's method would run the query untranslated.
+func (d *dbh) QueryRowContext(ctx context.Context, q string, a ...any) *sql.Row {
+	row := d.DB.QueryRowContext(ctx, translate(q, d.pg), a...)
+	d.bumpIf(q)
+	return row
+}
+
 func (d *dbh) QueryRow(q string, a ...any) *sql.Row {
 	row := d.DB.QueryRow(translate(q, d.pg), a...)
 	d.bumpIf(q)

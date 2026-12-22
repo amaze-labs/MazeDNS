@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"log/slog"
 	"strings"
 	"sync"
@@ -110,9 +111,9 @@ func (s *Store) PruneQueryLog(beforeMs int64) (int64, error) {
 }
 
 // CountQueryLog returns the total number of logged queries.
-func (s *Store) CountQueryLog() (int64, error) {
+func (s *Store) CountQueryLog(ctx context.Context) (int64, error) {
 	var n int64
-	err := s.read.QueryRow(`SELECT COUNT(*) FROM query_log`).Scan(&n)
+	err := s.read.QueryRowContext(ctx, `SELECT COUNT(*) FROM query_log`).Scan(&n)
 	return n, err
 }
 
@@ -153,7 +154,7 @@ var queryLogSortColumns = map[string]string{
 
 // SearchQueryLog returns a filtered, sorted page of query-log entries plus the
 // total match count. Defaults to newest-first.
-func (s *Store) SearchQueryLog(q QueryLogQuery) ([]QueryLogEntry, int64, error) {
+func (s *Store) SearchQueryLog(ctx context.Context, q QueryLogQuery) ([]QueryLogEntry, int64, error) {
 	if q.Limit <= 0 || q.Limit > 1000 {
 		q.Limit = 50
 	}
@@ -223,10 +224,10 @@ func (s *Store) SearchQueryLog(q QueryLogQuery) ([]QueryLogEntry, int64, error) 
 	}
 
 	var total int64
-	if err := s.read.QueryRow(`SELECT COUNT(*) FROM query_log`+where, args...).Scan(&total); err != nil {
+	if err := s.read.QueryRowContext(ctx, `SELECT COUNT(*) FROM query_log`+where, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	rows, err := s.read.Query(
+	rows, err := s.read.QueryContext(ctx,
 		`SELECT id, ts, client, name, qtype, action, category, rcode, elapsed_ms, node, content_category, upstream, forwarder
 		 FROM query_log`+where+orderBy+` LIMIT ? OFFSET ?`,
 		append(args, q.Limit, q.Offset)...)

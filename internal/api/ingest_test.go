@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -28,13 +29,13 @@ func TestClusterLogUsesIngestBuffer(t *testing.T) {
 	if rr.Code != http.StatusOK {
 		t.Fatalf("ingest: %d %s", rr.Code, rr.Body.String())
 	}
-	if n, _ := st.CountQueryLog(); n != 0 || buf.Pending() != 2 {
+	if n, _ := st.CountQueryLog(context.Background()); n != 0 || buf.Pending() != 2 {
 		t.Fatalf("before flush: %d rows, %d pending; want 0 and 2", n, buf.Pending())
 	}
 	if err := buf.Flush(); err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := st.CountQueryLog(); n != 2 {
+	if n, _ := st.CountQueryLog(context.Background()); n != 2 {
 		t.Fatalf("after flush: %d rows, want 2", n)
 	}
 }

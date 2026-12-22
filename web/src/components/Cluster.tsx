@@ -213,15 +213,13 @@ export default function Cluster() {
   }, [])
 
   useEffect(() => {
-    loadCore()
-    return pollWhileVisible(load, 10000)
+    return pollWhileVisible(load, 10000, loadCore())
   }, [loadCore, load])
   useEffect(() => {
     if (admin) loadAdmin()
   }, [admin, loadAdmin])
   useEffect(() => {
-    loadRates()
-    return pollWhileVisible(loadRates, 30000)
+    return pollWhileVisible(loadRates, 30000, loadRates())
   }, [loadRates])
 
   // ---- actions ----

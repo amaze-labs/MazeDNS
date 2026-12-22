@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -38,7 +39,7 @@ func TestQueryLogBufferHoldsEntriesInMemory(t *testing.T) {
 	if got := tsOf(b.Take(100)); fmt.Sprint(got) != "[1 2 3 4]" {
 		t.Fatalf("after Requeue, Take = %v, want [1 2 3 4]", got)
 	}
-	if n, _ := s.CountQueryLog(); n != 0 {
+	if n, _ := s.CountQueryLog(context.Background()); n != 0 {
 		t.Fatalf("%d rows written to the database, want none", n)
 	}
 	b.Close()
@@ -58,12 +59,12 @@ func TestQueryLogBufferSpillsWhenFull(t *testing.T) {
 	}
 	// Close keeps the rest: it goes to the database too.
 	b.Close()
-	if n, _ := s.CountQueryLog(); n != 25 {
+	if n, _ := s.CountQueryLog(context.Background()); n != 25 {
 		t.Fatalf("after Close: %d rows, want 25", n)
 	}
 	// After Close, a requeued batch still reaches the database.
 	b.Requeue(entries(100, 2))
-	if n, _ := s.CountQueryLog(); n != 27 {
+	if n, _ := s.CountQueryLog(context.Background()); n != 27 {
 		t.Fatalf("requeue after Close: %d rows, want 27", n)
 	}
 	if b.Dropped() != 0 {
@@ -80,7 +81,7 @@ func waitRows(t *testing.T, s *Store, want int64) {
 	t.Helper()
 	deadline := time.Now().Add(30 * time.Second)
 	for {
-		n, _ := s.CountQueryLog()
+		n, _ := s.CountQueryLog(context.Background())
 		if n == want {
 			return
 		}

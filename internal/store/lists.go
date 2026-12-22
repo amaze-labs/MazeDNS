@@ -174,7 +174,7 @@ func (s *Store) ReplaceListRules(listID int64, category string, rules []Rule) (i
 func (s *Store) RulesByList(listID int64) ([]Rule, error) {
 	rows, err := s.read.Query(
 		`SELECT id, action, domain, category, enabled, list_id, updated_at
-		 FROM rules WHERE list_id=? ORDER BY domain`, listID)
+		 FROM rules WHERE list_id=? ORDER BY domain COLLATE BINARY`, listID)
 	if err != nil {
 		return nil, err
 	}

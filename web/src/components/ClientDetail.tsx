@@ -62,13 +62,15 @@ export default function ClientDetail({
 
   useEffect(() => {
     let alive = true
+    const ac = new AbortController()
     setErr('')
     api
-      .clientDetail(client, hours, nodes)
+      .clientDetail(client, hours, nodes, ac.signal)
       .then((r) => alive && setD(r))
       .catch((e) => alive && setErr(e.message))
     return () => {
       alive = false
+      ac.abort()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, hours, nodes.join(',')])

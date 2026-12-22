@@ -173,12 +173,14 @@ export default function Queries() {
   // The upstream filter's choices: what answered in the window, on these agents.
   useEffect(() => {
     let alive = true
+    const ac = new AbortController()
     api
-      .insights(hours, focus)
+      .insights(hours, focus, ac.signal)
       .then((ins) => alive && setUpstreamList((ins.by_upstream ?? []).filter((u) => u.upstream)))
       .catch(() => alive && setUpstreamList([]))
     return () => {
       alive = false
+      ac.abort()
     }
   }, [hours, focus])
 
@@ -195,10 +197,14 @@ export default function Queries() {
   useEffect(() => {
     if (live) return
     let alive = true
+    const ac = new AbortController()
     setLoading(true)
     const fetchLog = () =>
       api
-        .queryLog({ limit: PAGE, offset: page * PAGE, search, nodes: focus, action, qtype, content: category, ...upstream, sort, desc, hours })
+        .queryLog(
+          { limit: PAGE, offset: page * PAGE, search, nodes: focus, action, qtype, content: category, ...upstream, sort, desc, hours },
+          ac.signal,
+        )
         .then((r) => {
           if (!alive) return
           setLog(r.entries)
@@ -210,11 +216,11 @@ export default function Queries() {
           if (page > last) setPage(last)
         })
         .catch((e) => alive && setErr(e.message))
-    fetchLog()
-    const stop = pollWhileVisible(fetchLog, 8000)
+    const stop = pollWhileVisible(fetchLog, 8000, fetchLog())
     return () => {
       alive = false
       stop()
+      ac.abort()
     }
   }, [live, page, search, focus, action, qtype, category, upstream, sort, desc, hours])
 
@@ -223,22 +229,28 @@ export default function Queries() {
   useEffect(() => {
     if (live) return
     let alive = true
+    const ac = new AbortController()
     const base = { limit: 1, search, nodes: focus, qtype, content: category, ...upstream, hours }
     const fetchCounts = () =>
-      Promise.all([api.queryLog(base), ...ACTIONS.map((a) => api.queryLog({ ...base, action: a }))])
-        .then(([all, ...per]) => {
-          if (!alive) return
-          const c: Record<string, number> = { '': all.total }
-          ACTIONS.forEach((a, i) => (c[a] = per[i].total))
-          setCounts(c)
-        })
-        .catch(() => alive && setCounts(null))
+      // allSettled: the poll must wait for every count, not only until one fails.
+      Promise.allSettled([
+        api.queryLog(base, ac.signal),
+        ...ACTIONS.map((a) => api.queryLog({ ...base, action: a }, ac.signal)),
+      ]).then((results) => {
+        if (!alive) return
+        const totals = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value.total] : []))
+        if (totals.length < results.length) return setCounts(null)
+        const [all, ...per] = totals
+        const c: Record<string, number> = { '': all }
+        ACTIONS.forEach((a, i) => (c[a] = per[i]))
+        setCounts(c)
+      })
     setCounts(null)
-    fetchCounts()
-    const stop = pollWhileVisible(fetchCounts, 30000)
+    const stop = pollWhileVisible(fetchCounts, 30000, fetchCounts())
     return () => {
       alive = false
       stop()
+      ac.abort()
     }
   }, [live, search, focus, qtype, category, upstream, hours])
 

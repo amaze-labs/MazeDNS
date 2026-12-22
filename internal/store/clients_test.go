@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -33,7 +34,7 @@ func TestClientDetailStats(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	d, err := s.ClientDetailStats("10.0.0.1", now-10_000, nil)
+	d, err := s.ClientDetailStats(context.Background(), "10.0.0.1", now-10_000, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +90,7 @@ func TestClientDetailStats(t *testing.T) {
 	}
 
 	// Empty window must return zeroed (not nil) slices and no error.
-	empty, err := s.ClientDetailStats("10.0.0.1", now+10_000, nil)
+	empty, err := s.ClientDetailStats(context.Background(), "10.0.0.1", now+10_000, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +151,7 @@ func TestClientList(t *testing.T) {
 	advanceRollups(t, s)
 	since := now - time.Hour.Milliseconds()
 
-	got, err := s.ClientList(since, 10, nil)
+	got, err := s.ClientList(context.Background(), since, 10, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,12 +163,12 @@ func TestClientList(t *testing.T) {
 		t.Errorf("all nodes:\n got %+v\nwant %+v", got, want)
 	}
 
-	got, _ = s.ClientList(since, 1, nil)
+	got, _ = s.ClientList(context.Background(), since, 1, nil)
 	if !equalClientRows(got, want[:1]) {
 		t.Errorf("limit 1: got %+v, want %+v", got, want[:1])
 	}
 
-	got, _ = s.ClientList(since, 10, []string{"site-a"})
+	got, _ = s.ClientList(context.Background(), since, 10, []string{"site-a"})
 	want = []ClientRow{
 		{Client: "10.20.0.1", Total: 3, Blocked: 1, LastSeen: now - 1000},
 		{Client: "10.20.0.2", Total: 1, Blocked: 1, LastSeen: now - 5000},

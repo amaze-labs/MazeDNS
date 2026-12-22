@@ -329,6 +329,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     let alive = true
+    const ac = new AbortController()
     setUpdating(true)
     const setErr = (k: string, m: string) => alive && setErrs((e) => (e[k] === m ? e : { ...e, [k]: m }))
     // Fire each request independently and update its widget as soon as it
@@ -344,21 +345,23 @@ export default function Dashboard() {
           (e: any) => setErr(k, e?.message || 'Request failed'),
         )
       return Promise.all([
-        req('series', api.timeseries(hours, focus), setSeries),
-        req('insights', api.insights(hours, focus), setIns),
-        req('latency', api.latency(hours, focus), setLat),
-        req('cats', api.categoryTraffic(hours, focus), setCatTraffic),
+        req('series', api.timeseries(hours, focus, ac.signal), setSeries),
+        req('insights', api.insights(hours, focus, ac.signal), setIns),
+        req('latency', api.latency(hours, focus, ac.signal), setLat),
+        req('cats', api.categoryTraffic(hours, focus, ac.signal), setCatTraffic),
         // Cluster and protection status are context: a failure here (cluster
         // off, viewer role) just hides their parts instead of raising an error.
         api.clusterNodes().then((n) => alive && setNodes(n), () => alive && setNodes((cur) => cur ?? [])),
         api.protection().then((p) => alive && setProt(p), () => {}),
       ])
     }
-    tick().finally(() => alive && setUpdating(false))
-    const stop = pollWhileVisible(tick, POLL_MS)
+    const first = tick()
+    first.finally(() => alive && setUpdating(false))
+    const stop = pollWhileVisible(tick, POLL_MS, first)
     return () => {
       alive = false
       stop()
+      ac.abort()
     }
   }, [hours, focus])
 
@@ -371,8 +374,9 @@ export default function Dashboard() {
   useEffect(() => {
     if (!topOpen) return
     let alive = true
+    const ac = new AbortController()
     const tick = () =>
-      api.topDomains(hours, focus).then(
+      api.topDomains(hours, focus, ac.signal).then(
         (d) => {
           if (!alive) return
           setTopDom(d)
@@ -380,11 +384,11 @@ export default function Dashboard() {
         },
         (e: any) => alive && setTopErr(e?.message || 'Request failed'),
       )
-    tick()
-    const stop = pollWhileVisible(tick, TOP_POLL_MS)
+    const stop = pollWhileVisible(tick, TOP_POLL_MS, tick())
     return () => {
       alive = false
       stop()
+      ac.abort()
     }
   }, [topOpen, hours, focus])
 

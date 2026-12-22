@@ -961,7 +961,7 @@ func (s *Store) ListNodes() ([]Node, error) {
 	rows, err := s.read.Query(
 		`SELECT id, name, key_prefix, address, version, app_version, last_seen, created_at,
 		        q_total, q_blocked, q_cached, q_forwarded, q_rewritten, q_errors, maintenance, site, role, approved, key_issued_at
-		 FROM nodes ORDER BY name`)
+		 FROM nodes ORDER BY name COLLATE BINARY`)
 	if err != nil {
 		return nil, err
 	}

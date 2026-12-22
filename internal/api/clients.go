@@ -14,7 +14,7 @@ func (s *Server) getClients(w http.ResponseWriter, r *http.Request) {
 	hours := clampHours(r.URL.Query().Get("hours"))
 	since := time.Now().Add(-windowDur(hours)).UnixMilli()
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	clients, err := s.store.ClientList(since, limit, parseNodes(r))
+	clients, err := s.store.ClientList(r.Context(), since, limit, parseNodes(r))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -32,7 +32,7 @@ func (s *Server) getClientDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	hours := clampHours(r.URL.Query().Get("hours"))
 	since := time.Now().Add(-windowDur(hours)).UnixMilli()
-	detail, err := s.store.ClientDetailStats(client, since, parseNodes(r))
+	detail, err := s.store.ClientDetailStats(r.Context(), client, since, parseNodes(r))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return

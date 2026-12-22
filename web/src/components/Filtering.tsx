@@ -104,12 +104,10 @@ export default function Filtering({ classifier = false }: { classifier?: boolean
   )
 
   useEffect(() => {
-    loadLists()
-    loadRules()
     // Lists refresh on their own schedule (and show fetch errors), so keep them
     // current; rules only change from this UI or a config import.
-    const stopLists = pollWhileVisible(loadLists, 8000)
-    const stopRules = pollWhileVisible(loadRules, 30000)
+    const stopLists = pollWhileVisible(loadLists, 8000, loadLists())
+    const stopRules = pollWhileVisible(loadRules, 30000, loadRules())
     return () => {
       stopLists()
       stopRules()
@@ -117,8 +115,7 @@ export default function Filtering({ classifier = false }: { classifier?: boolean
   }, [loadLists, loadRules])
   useEffect(() => {
     if (!classifier) return
-    loadInfo()
-    return pollWhileVisible(loadInfo, 8000)
+    return pollWhileVisible(loadInfo, 8000, loadInfo())
   }, [classifier, loadInfo])
 
   // ---- Protection (global pause) ----
@@ -144,8 +141,7 @@ export default function Filtering({ classifier = false }: { classifier?: boolean
     [],
   )
   useEffect(() => {
-    loadProt()
-    return pollWhileVisible(loadProt, 10000)
+    return pollWhileVisible(loadProt, 10000, loadProt())
   }, [loadProt])
   const timed = !!prot?.paused && prot.seconds_left < INDEFINITE
   useEffect(() => {

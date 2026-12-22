@@ -40,7 +40,7 @@ func (s *Store) CreateLocalUser(username, passwordHash, role string) (int64, err
 // ListUsers returns all users ordered by username.
 func (s *Store) ListUsers() ([]User, error) {
 	rows, err := s.read.Query(
-		`SELECT id, username, role, source, avatar_url, avatar_data, updated_at FROM users ORDER BY username`)
+		`SELECT id, username, role, source, avatar_url, avatar_data, updated_at FROM users ORDER BY username COLLATE BINARY`)
 	if err != nil {
 		return nil, err
 	}

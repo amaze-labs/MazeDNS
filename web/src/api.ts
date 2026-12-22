@@ -664,7 +664,7 @@ export interface LogEntry {
 }
 
 // UNAUTHORIZED is dispatched on window whenever an API call answers 401, so the
-// app can drop back to the login screen when the session expires mid-use.
+// app can check whether the session expired mid-use and show the login screen.
 export const UNAUTHORIZED = 'mazedns:unauthorized'
 
 // failure turns a non-2xx response into an Error carrying the API's message.

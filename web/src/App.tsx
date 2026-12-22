@@ -123,10 +123,26 @@ export default function App() {
       window.history.replaceState({}, '', `/${tabFromPath()}${window.location.search}`)
     }
     const onPop = () => setTab(tabFromPath())
-    // A 401 from any call means the session expired: show the login screen.
-    const onUnauthorized = () => {
-      lastRefresh.current++
-      setUser(null)
+    // A 401 usually means the session expired, but it can also be the late
+    // answer to a request made before the last sign-in: ask who is signed in
+    // before showing the login screen. A refresh started meanwhile knows better,
+    // and if the check fails the next 401 repeats it.
+    let checking = false
+    const onUnauthorized = async () => {
+      if (checking) return
+      checking = true
+      const seen = lastRefresh.current
+      try {
+        const me = await api.me()
+        if (seen !== lastRefresh.current) return
+        if (!me) lastRefresh.current++
+        // Null when it did expire; someone else if they signed in from another tab.
+        setUser((cur) => (cur && me && cur.id === me.id && cur.role === me.role ? cur : me))
+      } catch {
+        // Control plane unreachable: keep the page.
+      } finally {
+        checking = false
+      }
     }
     window.addEventListener('popstate', onPop)
     window.addEventListener(UNAUTHORIZED, onUnauthorized)
@@ -390,7 +406,8 @@ export default function App() {
           </div>
         </>
       )}
-      <main key={shown} className="page-in">
+      {/* The user is part of the key: a page never keeps what another one loaded. */}
+      <main key={`${shown}-${user?.id}-${user?.role}`} className="page-in">
         {shown === 'overview' && <Dashboard />}
         {shown === 'queries' && <Queries />}
         {shown === 'clients' && <Clients />}

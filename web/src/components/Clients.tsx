@@ -61,10 +61,11 @@ export default function Clients() {
 
   useEffect(() => {
     let alive = true
+    const ac = new AbortController()
     setLoading(true)
     const fetchRows = () => {
       const list = api
-        .clientList(hours, focus, LIST_MAX)
+        .clientList(hours, focus, LIST_MAX, ac.signal)
         .then((r) => {
           if (!alive) return
           setRows(r.clients)
@@ -76,7 +77,7 @@ export default function Clients() {
       // Exact window figures (distinct clients, blocked share) come from the
       // window summary, so they stay right however many clients there are.
       const summary = api
-        .insights(hours, focus)
+        .insights(hours, focus, ac.signal)
         .then((i) => alive && setWin({ clients: i.unique_clients, totals: i.totals }))
         .catch(() => alive && setWin(null))
       return Promise.all([list, summary])
@@ -85,6 +86,7 @@ export default function Clients() {
     return () => {
       alive = false
       stop()
+      ac.abort()
     }
   }, [hours, focus])
 

@@ -11,6 +11,7 @@ import Account from './components/Account'
 import AccountMenu from './components/AccountMenu'
 import Login, { SKIP_AUTOLOGIN_KEY } from './components/Login'
 import Setup from './components/Setup'
+import Unreachable from './components/Unreachable'
 import Spinner from './components/Spinner'
 import { Icon, type IconName } from './components/icons'
 import { useTheme, type ThemeMode } from './theme'
@@ -59,6 +60,10 @@ export default function App() {
   const [user, setUser] = useState<SessionUser | null>(null)
   const [info, setInfo] = useState<AuthInfo | null>(null)
   const [loading, setLoading] = useState(true)
+  // The control plane didn't answer the last load, which says nothing about the
+  // session: not the same as signed out.
+  const [unreachable, setUnreachable] = useState(false)
+  const lastRefresh = useRef(0)
   const [moreOpen, setMoreOpen] = useState(false)
   const { mode, setMode: applyMode } = useTheme()
   // The theme switch cross-fades the whole page where the browser can.
@@ -80,28 +85,49 @@ export default function App() {
     window.scrollTo({ top: 0 })
   }
 
+  // Only the latest refresh writes its result, so a slow answer can't undo a
+  // newer one, or a sign-out.
   const refresh = async () => {
-    const inf = await api.authInfo()
-    setInfo(inf)
-    // In first-boot setup mode no admin exists yet — don't call the (gated) me().
-    if (inf.setup_required) {
-      setUser(null)
+    const n = ++lastRefresh.current
+    const latest = () => n === lastRefresh.current
+    try {
+      const inf = await api.authInfo()
+      // In first-boot setup mode no admin exists yet — don't call the (gated) me().
+      const me = inf.setup_required
+        ? null
+        : inf.auth_enabled
+          ? await api.me()
+          : { id: 0, username: 'anonymous', role: 'admin' }
+      if (!latest()) return
+      setInfo(inf)
+      setUser(me)
+      setUnreachable(false)
       setLoading(false)
-      return
+    } catch (e) {
+      if (latest()) throw e
     }
-    setUser(inf.auth_enabled ? await api.me() : { id: 0, username: 'anonymous', role: 'admin' })
-    setLoading(false)
   }
 
+  // load is refresh for when there is no page to go back to: a failure shows
+  // the unreachable screen.
+  const load = () =>
+    refresh().catch(() => {
+      setUnreachable(true)
+      setLoading(false)
+    })
+
   useEffect(() => {
-    refresh().catch(() => setLoading(false))
+    load()
     // Normalize the URL on first load (e.g. "/" or "/dashboard" -> "/overview").
     if (window.location.pathname !== `/${tabFromPath()}`) {
       window.history.replaceState({}, '', `/${tabFromPath()}${window.location.search}`)
     }
     const onPop = () => setTab(tabFromPath())
     // A 401 from any call means the session expired: show the login screen.
-    const onUnauthorized = () => setUser(null)
+    const onUnauthorized = () => {
+      lastRefresh.current++
+      setUser(null)
+    }
     window.addEventListener('popstate', onPop)
     window.addEventListener(UNAUTHORIZED, onUnauthorized)
     return () => {
@@ -185,6 +211,7 @@ export default function App() {
     // Prevent auto-login from immediately bouncing back into SSO on the next render.
     sessionStorage.setItem(SKIP_AUTOLOGIN_KEY, '1')
     await api.logout()
+    lastRefresh.current++
     setUser(null)
   }
 
@@ -198,11 +225,13 @@ export default function App() {
     )
   }
 
+  if (unreachable) return <Unreachable onRetry={load} />
+
   if (info?.setup_required) {
-    return <Setup onDone={() => refresh()} />
+    return <Setup onDone={load} />
   }
 
-  // A failed /api/auth/info leaves info null: never render the app unauthenticated.
+  // Without /api/auth/info there is no telling who may see what: never render the app unauthenticated.
   if (!info || (info.auth_enabled && !user)) {
     return (
       <Login
@@ -210,7 +239,7 @@ export default function App() {
         ssoUnavailable={!!info?.oidc_unavailable}
         passwordDisabled={!!info?.password_login_disabled}
         autoLogin={!!info?.oidc_auto_login}
-        onLogin={() => refresh()}
+        onLogin={load}
       />
     )
   }

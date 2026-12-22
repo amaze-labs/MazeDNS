@@ -685,6 +685,8 @@ async function ok(r: Response): Promise<void> {
   if (!r.ok) throw await failure(r)
 }
 
+const AUTH_TIMEOUT_MS = 10_000
+
 const jsonHeaders = { 'Content-Type': 'application/json' }
 
 const nodesParam = (nodes?: string[]) =>
@@ -738,9 +740,11 @@ export const api = {
     }).then(j<APIToken & { token: string }>),
   deleteAPIToken: (id: string) => fetch(`/api/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(ok),
   // auth
-  authInfo: () => fetch('/api/auth/info').then(j<AuthInfo>),
+  // authInfo and me decide what the UI shows while it loads: a request that
+  // hangs has to fail, or the page would wait for it forever.
+  authInfo: () => fetch('/api/auth/info', { signal: AbortSignal.timeout(AUTH_TIMEOUT_MS) }).then(j<AuthInfo>),
   me: async (): Promise<SessionUser | null> => {
-    const r = await fetch('/api/auth/me')
+    const r = await fetch('/api/auth/me', { signal: AbortSignal.timeout(AUTH_TIMEOUT_MS) })
     if (r.status === 401) return null
     return j<SessionUser>(r)
   },

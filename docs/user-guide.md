@@ -548,6 +548,10 @@ for a longer one (e.g. `720h` for 30 days, see
 [configuration.md](configuration.md#control-plane)). Roles: **admin** (full) and
 **readonly** (GET only).
 
+If the control plane doesn't answer while the UI loads (a restart, an upgrade), the UI
+says so and retries every few seconds for two minutes, then waits for **Retry now**.
+A restart doesn't sign you out: the page opens as soon as the control plane is back.
+
 Configure single sign-on in the setup wizard or later under **Settings → Access &
 sign-in**: paste the issuer URL, client ID/secret, and the admin email or group. You can
 map a provider group to admin, force SSO-only login, or auto-redirect to the

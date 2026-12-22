@@ -76,8 +76,7 @@ export default function Classifier({
   }, [tab, page, searchQ])
 
   useEffect(() => {
-    loadRows()
-    return pollWhileVisible(loadRows, 8000)
+    return pollWhileVisible(loadRows, 8000, loadRows())
   }, [loadRows])
 
   const switchTab = (t: string) => {

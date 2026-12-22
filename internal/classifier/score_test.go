@@ -180,17 +180,19 @@ func TestBrandImpersonation(t *testing.T) {
 // fullTrust is every positive signal at once: an old, locked, owned, signed,
 // clean domain.
 func fullTrust() (WhoisInfo, Reputation) {
-	return WhoisInfo{
+	whois := WhoisInfo{
 		AgeDays:    6000,
 		Registrant: "Example Corp",
 		Expires:    time.Now().AddDate(5, 0, 0).Format(time.RFC3339),
 		Status:     []string{"server transfer prohibited", "server delete prohibited"},
 		DNSSEC:     true,
-	}, Reputation{
+	}
+	rep := Reputation{
 		VTChecked: true, VTHarmless: 70,
 		KasperskyChecked: true, KasperskyZone: "Green",
 		AbuseChecked: true, AbuseIP: "192.0.2.1",
 	}
+	return whois, rep
 }
 
 func factorDelta(s Score, label string) (int, bool) {

@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -58,7 +60,7 @@ func noteError(w http.ResponseWriter, msg string) {
 // status >= 400 at warn — exactly one line per failed request with the method,
 // path (no query string), status, remote address and the error message the
 // handler returned. Request bodies and headers (Authorization, cookies, keys)
-// are never logged.
+// are never logged. A GET the client closed counts as neither.
 func logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec := &statusRecorder{ResponseWriter: w}
@@ -69,7 +71,10 @@ func logRequests(next http.Handler) http.Handler {
 		}
 		// The UI asks /api/auth/me on every load to learn whether someone is
 		// signed in; "no" (401) is the expected answer on the sign-in page.
-		if status < 400 || status == http.StatusUnauthorized && r.URL.Path == "/api/auth/me" {
+		// A read the client gave up on is interrupted, so its handler reports an
+		// error nobody will receive: not a server fault.
+		gone := r.Method == http.MethodGet && status >= 500 && errors.Is(r.Context().Err(), context.Canceled)
+		if status < 400 || gone || status == http.StatusUnauthorized && r.URL.Path == "/api/auth/me" {
 			slog.Debug("http", "method", r.Method, "path", r.URL.Path, "status", status)
 			return
 		}

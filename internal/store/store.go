@@ -573,6 +573,33 @@ func (s *Store) fixPostgresColumnTypes() error {
 	return nil
 }
 
+// collateQueryLogClient gives query_log.client the byte order the log is sorted
+// in (see translate), so idx_query_log_client_ts serves that sort as well as the
+// per-client filter: a linguistic default collation leaves it to scan the log.
+// The other sort columns gain nothing from it: action and content_category have
+// so few values that their index doesn't help the sort, the rest have none.
+//
+// Postgres-only and idempotent. It rewrites no row but rebuilds that index, with
+// the table locked: about what creating it takes.
+func (s *Store) collateQueryLogClient() error {
+	if !s.db.pg {
+		return nil
+	}
+	var coll string
+	err := s.db.QueryRow(`SELECT COALESCE(collation_name, '') FROM information_schema.columns
+		WHERE table_schema = current_schema() AND table_name = 'query_log' AND column_name = 'client'`).Scan(&coll)
+	if err != nil {
+		return fmt.Errorf("migrate query_log.client collation: %w", err)
+	}
+	if coll == "C" {
+		return nil
+	}
+	if _, err := s.db.Exec(`ALTER TABLE query_log ALTER COLUMN client TYPE TEXT COLLATE BINARY`); err != nil {
+		return fmt.Errorf("migrate query_log.client collation: %w", err)
+	}
+	return nil
+}
+
 func (s *Store) migrate() error {
 	// Run the schema one statement at a time (Postgres rejects multi-statement
 	// Exec), adapting the DDL dialect when the backend is Postgres.
@@ -660,6 +687,9 @@ func (s *Store) migrate() error {
 		return err
 	}
 	if err := s.fixPostgresColumnTypes(); err != nil {
+		return err
+	}
+	if err := s.collateQueryLogClient(); err != nil {
 		return err
 	}
 	if err := s.moveVerdictContentCategories(); err != nil {

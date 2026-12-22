@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -120,9 +121,9 @@ type ContentCount struct {
 
 // RollupByCategory returns query volume by content category since sinceMs
 // (hour granularity), largest first.
-func (s *Store) RollupByCategory(sinceMs int64, nodes []string) ([]ContentCount, error) {
+func (s *Store) RollupByCategory(ctx context.Context, sinceMs int64, nodes []string) ([]ContentCount, error) {
 	nf, nargs := nodeFilterSQL(nodes)
-	rows, err := s.read.Query(
+	rows, err := s.read.QueryContext(ctx,
 		`SELECT category, SUM(cnt), SUM(blocked) FROM category_rollup WHERE hour >= ?`+nf+`
 		 GROUP BY category ORDER BY SUM(cnt) DESC`,
 		append([]any{sinceMs / 3600000}, nargs...)...)

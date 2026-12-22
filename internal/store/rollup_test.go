@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 	"time"
@@ -50,7 +51,7 @@ func TestRollupMatchesRaw(t *testing.T) {
 	since := now - time.Hour.Milliseconds()
 
 	raw, _ := s.WindowSummary(since, nil)
-	roll, _ := s.RollupSummary(since, nil)
+	roll, _ := s.RollupSummary(context.Background(), since, nil)
 	if roll.Totals != raw.Totals {
 		t.Errorf("totals: rollup %+v != raw %+v", roll.Totals, raw.Totals)
 	}
@@ -62,19 +63,19 @@ func TestRollupMatchesRaw(t *testing.T) {
 	}
 
 	rawClients, _ := s.QueriesByClient(since, 12, nil)
-	rollClients, _ := s.RollupTopClients(since, 12, nil)
+	rollClients, _ := s.RollupTopClients(context.Background(), since, 12, nil)
 	if len(rollClients) != len(rawClients) {
 		t.Fatalf("top clients count: rollup %d != raw %d", len(rollClients), len(rawClients))
 	}
 
 	rawNode, _ := s.QueriesByNode(since, nil)
-	rollNode, _ := s.RollupByNode(since, nil)
+	rollNode, _ := s.RollupByNode(context.Background(), since, nil)
 	if len(rollNode) != len(rawNode) {
 		t.Fatalf("by-node count: rollup %d != raw %d", len(rollNode), len(rawNode))
 	}
 
 	// Node focus filter works on the rollup (only the worker's traffic).
-	rollW1, _ := s.RollupSummary(since, []string{"w1"})
+	rollW1, _ := s.RollupSummary(context.Background(), since, []string{"w1"})
 	if rollW1.Totals.Total != 2 {
 		t.Errorf("node-filtered rollup total = %d, want 2", rollW1.Totals.Total)
 	}
@@ -114,7 +115,7 @@ func TestRollupSeriesIncludesCurrentBucket(t *testing.T) {
 	since := now.Add(-24 * time.Hour).UnixMilli()
 	curBucket := (now.Unix() / step) * step
 
-	pts, err := s.RollupTimeSeries(since, step, nil)
+	pts, err := s.RollupTimeSeries(context.Background(), since, step, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +143,7 @@ func TestRollupSeriesIncludesCurrentBucket(t *testing.T) {
 		}
 	}
 
-	lat, names, err := s.RollupLatency(since, step, nil)
+	lat, names, err := s.RollupLatency(context.Background(), since, step, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -38,7 +38,7 @@ func normalizeRole(role string) string {
 
 // ListSites returns all sites, alphabetically.
 func (s *Store) ListSites() ([]Site, error) {
-	rows, err := s.read.Query(`SELECT name, description, created_at FROM sites ORDER BY name`)
+	rows, err := s.read.Query(`SELECT name, description, created_at FROM sites ORDER BY name COLLATE BINARY`)
 	if err != nil {
 		return nil, err
 	}

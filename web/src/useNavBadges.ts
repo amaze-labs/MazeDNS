@@ -24,7 +24,7 @@ export function useNavBadges(enabled: { agents: boolean; filtering: boolean }): 
     if (!enabled.agents && !enabled.filtering) return
     let alive = true
     const load = () => {
-      Promise.allSettled([
+      return Promise.allSettled([
         enabled.agents ? api.clusterNodes() : Promise.resolve([] as Node[]),
         enabled.filtering ? api.lists() : Promise.resolve([]),
       ]).then(([nodes, lists]) => {
@@ -35,8 +35,7 @@ export function useNavBadges(enabled: { agents: boolean; filtering: boolean }): 
         })
       })
     }
-    load()
-    const stop = pollWhileVisible(load, 30_000)
+    const stop = pollWhileVisible(load, 30_000, load())
     return () => {
       alive = false
       stop()

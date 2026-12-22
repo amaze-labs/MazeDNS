@@ -191,8 +191,12 @@ export default function Cluster() {
 
   // Per-agent query rate and latency over the last hour (from the same rollups
   // the overview charts use). Best effort: the rows simply omit them on failure.
-  const loadRates = useCallback(async () => {
-    const [ins, lat] = await Promise.allSettled([api.insights(RATE_HOURS), api.latency(RATE_HOURS)])
+  const loadRates = useCallback(async (signal: AbortSignal) => {
+    const [ins, lat] = await Promise.allSettled([
+      api.insights(RATE_HOURS, undefined, signal),
+      api.latency(RATE_HOURS, undefined, signal),
+    ])
+    if (signal.aborted) return
     const next: Record<string, Rate> = {}
     if (ins.status === 'fulfilled') {
       for (const b of ins.value.by_node) next[b.node] = { qps: b.total / (RATE_HOURS * 3600) }
@@ -213,15 +217,19 @@ export default function Cluster() {
   }, [])
 
   useEffect(() => {
-    loadCore()
-    return pollWhileVisible(load, 10000)
+    return pollWhileVisible(load, 10000, loadCore())
   }, [loadCore, load])
   useEffect(() => {
     if (admin) loadAdmin()
   }, [admin, loadAdmin])
   useEffect(() => {
-    loadRates()
-    return pollWhileVisible(loadRates, 30000)
+    const ac = new AbortController()
+    const tick = () => loadRates(ac.signal)
+    const stop = pollWhileVisible(tick, 30000, tick())
+    return () => {
+      stop()
+      ac.abort()
+    }
   }, [loadRates])
 
   // ---- actions ----

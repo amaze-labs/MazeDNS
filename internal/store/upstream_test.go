@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -53,7 +54,7 @@ func TestQueryLogUpstreamRoundTrip(t *testing.T) {
 	if err := cp.InsertNodeQueryLog("dns1", shipped); err != nil {
 		t.Fatal(err)
 	}
-	all, total, err := cp.SearchQueryLog(QueryLogQuery{})
+	all, total, err := cp.SearchQueryLog(context.Background(), QueryLogQuery{})
 	if err != nil || total != 3 {
 		t.Fatalf("search: %d rows, err %v", total, err)
 	}
@@ -71,11 +72,11 @@ func TestQueryLogUpstreamRoundTrip(t *testing.T) {
 		{QueryLogQuery{Upstream: "10.0.0.53", Forwarder: ""}, 1}, // "" = any forwarder
 		{QueryLogQuery{Upstream: "9.9.9.9"}, 0},
 	} {
-		if _, n, err := cp.SearchQueryLog(tc.q); err != nil || n != tc.want {
+		if _, n, err := cp.SearchQueryLog(context.Background(), tc.q); err != nil || n != tc.want {
 			t.Errorf("search %+v: %d rows, err %v; want %d", tc.q, n, err, tc.want)
 		}
 	}
-	if got, _, _ := cp.SearchQueryLog(QueryLogQuery{Sort: "upstream", Desc: true, Limit: 1}); len(got) != 1 || got[0].Upstream != "10.0.0.53" {
+	if got, _, _ := cp.SearchQueryLog(context.Background(), QueryLogQuery{Sort: "upstream", Desc: true, Limit: 1}); len(got) != 1 || got[0].Upstream != "10.0.0.53" {
 		t.Errorf("sort by upstream: %+v", got)
 	}
 }
@@ -108,7 +109,7 @@ func TestRollupByUpstream(t *testing.T) {
 	type key struct{ fw, up string }
 	check := func(nodes []string, want map[key][2]float64) {
 		t.Helper()
-		got, err := s.RollupByUpstream(now-time.Hour.Milliseconds(), nodes)
+		got, err := s.RollupByUpstream(context.Background(), now-time.Hour.Milliseconds(), nodes)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -145,13 +146,13 @@ func TestRollupByUpstream(t *testing.T) {
 	if err := s.RenameNode(id, "dns2-new"); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := s.RollupByUpstream(now-time.Hour.Milliseconds(), []string{"dns2-new"}); len(got) != 2 {
+	if got, _ := s.RollupByUpstream(context.Background(), now-time.Hour.Milliseconds(), []string{"dns2-new"}); len(got) != 2 {
 		t.Errorf("after rename: %+v, want dns2's 2 upstreams", got)
 	}
 	if err := s.PruneRollups(now + time.Hour.Milliseconds()); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := s.RollupByUpstream(0, nil); len(got) != 0 {
+	if got, _ := s.RollupByUpstream(context.Background(), 0, nil); len(got) != 0 {
 		t.Errorf("after prune: %+v", got)
 	}
 }

@@ -1,0 +1,94 @@
+# The checks of CONTRIBUTING.md, on every pull request. Nothing is published
+# here: releases are build-containers.yml.
+name: Checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+# A new push replaces the run of the previous one.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: Go (vet, tests on SQLite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: gofmt
+        run: |
+          files=$(gofmt -s -l ./cmd ./internal)
+          if [ -n "$files" ]; then
+            echo "Not formatted, run 'make fmt':"
+            echo "$files"
+            exit 1
+          fi
+
+      - run: make vet
+
+      - run: make test
+
+  postgres:
+    name: Go tests on PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # The image's default collation, en_US.utf8, is wanted: a text sort that
+      # relies on the database's collation passes on a "C" one. Not a service
+      # container, which can't take server options: the database is thrown away,
+      # so it needn't sync to disk.
+      - name: Start PostgreSQL
+        run: |
+          docker run -d --name pg -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_PASSWORD=test -e POSTGRES_DB=mazedns_ci \
+            postgres:18 -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+          for _ in $(seq 30); do
+            # Over TCP: while it initialises, the server only listens on the socket.
+            if docker exec pg pg_isready -q -h 127.0.0.1 -U postgres; then exit 0; fi
+            sleep 1
+          done
+          docker logs pg
+          exit 1
+
+      - name: Tests
+        env:
+          MAZEDNS_TEST_PG_DSN: postgres://postgres:test@127.0.0.1:5432/mazedns_ci?sslmode=disable
+        run: |
+          go vet -tags pgtest ./...
+          go test -tags pgtest -p 1 ./...
+
+  web:
+    name: Web (type check, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm --prefix web ci
+      - run: npm --prefix web run typecheck
+      - run: npm --prefix web run build

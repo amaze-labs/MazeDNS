@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"sort"
 	"strings"
@@ -74,16 +75,16 @@ type Insights struct {
 // clients/domains). The scalar aggregates (totals, unique clients, mean latency)
 // come from WindowSummary in a single pass, so they are not recomputed here.
 // Slices are never nil.
-func (s *Store) ComputeInsights(sinceMs int64, limit int, nodes []string) (Insights, error) {
+func (s *Store) ComputeInsights(ctx context.Context, sinceMs int64, limit int, nodes []string) (Insights, error) {
 	var in Insights
 	var err error
 	if in.Clients, err = s.QueriesByClient(sinceMs, limit, nodes); err != nil {
 		return in, err
 	}
-	if in.TopQueried, err = s.TopDomains(sinceMs, limit, false, nodes); err != nil {
+	if in.TopQueried, err = s.TopDomains(ctx, sinceMs, limit, false, nodes); err != nil {
 		return in, err
 	}
-	if in.TopBlocked, err = s.TopDomains(sinceMs, limit, true, nodes); err != nil {
+	if in.TopBlocked, err = s.TopDomains(ctx, sinceMs, limit, true, nodes); err != nil {
 		return in, err
 	}
 	if in.Clients == nil {
@@ -298,9 +299,9 @@ func (s *Store) LatencyTimeSeries(sinceMs int64, stepSec int, nodes []string) ([
 }
 
 // BlockedByCategory returns blocked-query counts grouped by category since sinceMs.
-func (s *Store) BlockedByCategory(sinceMs int64, nodes []string) ([]CategoryCount, error) {
+func (s *Store) BlockedByCategory(ctx context.Context, sinceMs int64, nodes []string) ([]CategoryCount, error) {
 	nf, nargs := nodeFilterSQL(nodes)
-	rows, err := s.read.Query(
+	rows, err := s.read.QueryContext(ctx,
 		`SELECT CASE WHEN category='' THEN 'custom' ELSE category END AS cat, COUNT(*)
 		 FROM query_log WHERE action='blocked' AND ts >= ?`+nf+` GROUP BY cat ORDER BY COUNT(*) DESC`,
 		append([]any{sinceMs}, nargs...)...)
@@ -351,7 +352,7 @@ func (s *Store) QueriesByClient(sinceMs int64, limit int, nodes []string) ([]Cli
 
 // TopDomains returns the most-queried names since sinceMs; blockedOnly limits
 // the result to blocked queries.
-func (s *Store) TopDomains(sinceMs int64, limit int, blockedOnly bool, nodes []string) ([]DomainStat, error) {
+func (s *Store) TopDomains(ctx context.Context, sinceMs int64, limit int, blockedOnly bool, nodes []string) ([]DomainStat, error) {
 	if limit <= 0 {
 		limit = 10
 	}
@@ -363,7 +364,7 @@ func (s *Store) TopDomains(sinceMs int64, limit int, blockedOnly bool, nodes []s
 	q += nf + ` GROUP BY name ORDER BY c DESC LIMIT ?`
 	args := append([]any{sinceMs}, nargs...)
 	args = append(args, limit)
-	rows, err := s.read.Query(q, args...)
+	rows, err := s.read.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}

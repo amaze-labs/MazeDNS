@@ -1,6 +1,7 @@
 package classifier
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 	"time"
@@ -163,7 +164,7 @@ func TestCategorizerRelabel(t *testing.T) {
 		}
 	}
 	got := map[string][2]int64{}
-	rows, err := st.RollupByCategory(now-time.Hour.Milliseconds(), nil)
+	rows, err := st.RollupByCategory(context.Background(), now-time.Hour.Milliseconds(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

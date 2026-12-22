@@ -68,7 +68,7 @@ func TestShipLogsDrainsBacklog(t *testing.T) {
 		t.Fatal(err)
 	}
 	ag.shipLogs(context.Background())
-	left, _ := st.CountQueryLog()
+	left, _ := st.CountQueryLog(context.Background())
 	if ag.lastShipped != int64(len(backlog)) || len(cp.headers) != 3 || left != 0 {
 		t.Fatalf("shipped up to %d of %d in %d posts (%d rows left), want everything in 3, deleted",
 			ag.lastShipped, len(backlog), len(cp.headers), left)

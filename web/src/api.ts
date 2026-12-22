@@ -796,14 +796,15 @@ export const api = {
   deleteUser: (id: number) => fetch(`/api/users/${id}`, { method: 'DELETE' }).then(ok),
   resetUserMFA: (id: number) => fetch(`/api/users/${id}/mfa`, { method: 'DELETE' }).then(ok),
 
-  // data
+  // data: the statistics reads take a signal, because the control plane stops
+  // the query of a request that is aborted.
   stats: () => fetch('/api/stats').then(j<Stats>),
-  timeseries: (hours = 24, nodes?: string[]) =>
-    fetch(`/api/stats/timeseries?hours=${hours}${nodesParam(nodes)}`).then(j<{ step: number; points: SeriesPoint[] }>),
+  timeseries: (hours = 24, nodes?: string[], signal?: AbortSignal) =>
+    fetch(`/api/stats/timeseries?hours=${hours}${nodesParam(nodes)}`, { signal }).then(j<{ step: number; points: SeriesPoint[] }>),
   categories: (hours = 24, nodes?: string[]) =>
     fetch(`/api/stats/categories?hours=${hours}${nodesParam(nodes)}`).then(j<CategoryCount[]>),
-  categoryTraffic: (hours = 24, nodes?: string[]) =>
-    fetch(`/api/stats/category-traffic?hours=${hours}${nodesParam(nodes)}`).then(j<ContentCount[]>),
+  categoryTraffic: (hours = 24, nodes?: string[], signal?: AbortSignal) =>
+    fetch(`/api/stats/category-traffic?hours=${hours}${nodesParam(nodes)}`, { signal }).then(j<ContentCount[]>),
   categoryList: () => fetch('/api/categories').then(j<CategoryList>),
   domainCategory: (domain: string) =>
     fetch(`/api/categories/domain?domain=${encodeURIComponent(domain)}`).then(j<DomainCategory>),
@@ -817,22 +818,22 @@ export const api = {
     fetch('/api/categories/blocked', { method: 'PUT', headers: jsonHeaders, body: JSON.stringify({ categories }) }).then(
       j<{ categories: string[] }>,
     ),
-  insights: (hours = 24, nodes?: string[]) =>
-    fetch(`/api/stats/insights?hours=${hours}${nodesParam(nodes)}`).then(j<Insights>),
-  topDomains: (hours = 24, nodes?: string[]) =>
-    fetch(`/api/stats/top-domains?hours=${hours}${nodesParam(nodes)}`).then(
+  insights: (hours = 24, nodes?: string[], signal?: AbortSignal) =>
+    fetch(`/api/stats/insights?hours=${hours}${nodesParam(nodes)}`, { signal }).then(j<Insights>),
+  topDomains: (hours = 24, nodes?: string[], signal?: AbortSignal) =>
+    fetch(`/api/stats/top-domains?hours=${hours}${nodesParam(nodes)}`, { signal }).then(
       j<{ top_queried: DomainStat[]; top_blocked: DomainStat[] }>,
     ),
-  clientList: (hours = 24, nodes?: string[], limit = 200) =>
-    fetch(`/api/clients?hours=${hours}&limit=${limit}${nodesParam(nodes)}`).then(j<{ clients: ClientRow[] }>),
-  clientDetail: (client: string, hours = 24, nodes?: string[]) =>
-    fetch(`/api/clients/detail?client=${encodeURIComponent(client)}&hours=${hours}${nodesParam(nodes)}`).then(
+  clientList: (hours = 24, nodes?: string[], limit = 200, signal?: AbortSignal) =>
+    fetch(`/api/clients?hours=${hours}&limit=${limit}${nodesParam(nodes)}`, { signal }).then(j<{ clients: ClientRow[] }>),
+  clientDetail: (client: string, hours = 24, nodes?: string[], signal?: AbortSignal) =>
+    fetch(`/api/clients/detail?client=${encodeURIComponent(client)}&hours=${hours}${nodesParam(nodes)}`, { signal }).then(
       j<ClientDetail>,
     ),
   setClientName: (client: string, name: string) =>
     fetch('/api/clients/name', { method: 'PUT', headers: jsonHeaders, body: JSON.stringify({ client, name }) }).then(j),
-  latency: (hours = 24, nodes?: string[]) =>
-    fetch(`/api/stats/latency?hours=${hours}${nodesParam(nodes)}`).then(
+  latency: (hours = 24, nodes?: string[], signal?: AbortSignal) =>
+    fetch(`/api/stats/latency?hours=${hours}${nodesParam(nodes)}`, { signal }).then(
       j<{ step: number; nodes: string[]; points: LatencyPoint[] }>,
     ),
   queryLog: (
@@ -851,6 +852,7 @@ export const api = {
       desc?: boolean
       hours?: number
     } = {},
+    signal?: AbortSignal,
   ) => {
     const p = new URLSearchParams({ limit: String(opts.limit ?? 50), offset: String(opts.offset ?? 0) })
     if (opts.hours) p.set('hours', String(opts.hours))
@@ -864,7 +866,7 @@ export const api = {
     if (opts.sort) p.set('sort', opts.sort)
     if (opts.desc) p.set('desc', 'true')
     if (opts.nodes && opts.nodes.length) p.set('nodes', opts.nodes.join(','))
-    return fetch(`/api/querylog?${p.toString()}`).then(j<{ entries: QueryLogEntry[]; total: number }>)
+    return fetch(`/api/querylog?${p.toString()}`, { signal }).then(j<{ entries: QueryLogEntry[]; total: number }>)
   },
 
   rules: () => fetch('/api/rules').then(j<Rule[]>),

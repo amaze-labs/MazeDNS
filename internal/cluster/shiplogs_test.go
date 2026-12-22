@@ -68,7 +68,7 @@ func TestShipLogsFromMemoryWritesNothing(t *testing.T) {
 	if buf.Len() != 0 {
 		t.Fatalf("%d entries left in memory after shipping", buf.Len())
 	}
-	if n, _ := st.CountQueryLog(); n != 0 {
+	if n, _ := st.CountQueryLog(context.Background()); n != 0 {
 		t.Fatalf("%d query-log rows written to the agent's database, want none", n)
 	}
 }
@@ -108,7 +108,7 @@ func TestShipLogsDeletesShippedRows(t *testing.T) {
 	if got := cp.count(); got != 25 {
 		t.Fatalf("control plane received %d entries, want 25", got)
 	}
-	if n, _ := st.CountQueryLog(); n != 0 {
+	if n, _ := st.CountQueryLog(context.Background()); n != 0 {
 		t.Fatalf("%d shipped rows still in the agent's database", n)
 	}
 }
@@ -126,7 +126,7 @@ func TestShipLogsPurgesRowsShippedBefore(t *testing.T) {
 	if got := cp.count(); got != 0 {
 		t.Fatalf("re-shipped %d entries the control plane already holds", got)
 	}
-	if n, _ := st.CountQueryLog(); n != 0 {
+	if n, _ := st.CountQueryLog(context.Background()); n != 0 {
 		t.Fatalf("%d already-shipped rows left in the agent's database", n)
 	}
 }

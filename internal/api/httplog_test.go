@@ -249,3 +249,29 @@ func TestLogRequestsSessionProbe(t *testing.T) {
 		t.Error("a 401 elsewhere must still warn")
 	}
 }
+
+// A read interrupted because the client left is not a server failure; the same
+// error on a write, or with the client still there, is.
+func TestLogRequestsClientGone(t *testing.T) {
+	logs := captureLogs(t)
+	h := logRequests(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusInternalServerError, "context canceled")
+	}))
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, tc := range []struct {
+		method string
+		ctx    context.Context
+		warns  int
+	}{
+		{http.MethodGet, gone, 0},
+		{http.MethodPost, gone, 1},
+		{http.MethodGet, context.Background(), 1},
+	} {
+		logs.reset()
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(tc.ctx, tc.method, "/api/clients", nil))
+		if got := len(logs.atLevel(slog.LevelWarn)); got != tc.warns {
+			t.Errorf("%s (gone=%v): %d warnings, want %d", tc.method, tc.ctx.Err() != nil, got, tc.warns)
+		}
+	}
+}

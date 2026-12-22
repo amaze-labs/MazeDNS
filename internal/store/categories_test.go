@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -100,7 +101,7 @@ func TestContentCategoryLogAndRollup(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	got, total, err := s.SearchQueryLog(QueryLogQuery{Content: "social"})
+	got, total, err := s.SearchQueryLog(context.Background(), QueryLogQuery{Content: "social"})
 	if err != nil || total != 2 || len(got) != 2 || got[0].ContentCategory != "social" {
 		t.Fatalf("content filter: total %d %+v err %v", total, got, err)
 	}
@@ -110,18 +111,18 @@ func TestContentCategoryLogAndRollup(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cats, err := s.RollupByCategory(now-3600_000, nil)
+	cats, err := s.RollupByCategory(context.Background(), now-3600_000, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(cats) != 2 || cats[0] != (ContentCount{"social", 2, 0}) || cats[1] != (ContentCount{"gambling", 1, 1}) {
 		t.Fatalf("rollup = %+v", cats)
 	}
-	if cats, _ = s.RollupByCategory(now-3600_000, []string{"other-agent"}); len(cats) != 0 {
+	if cats, _ = s.RollupByCategory(context.Background(), now-3600_000, []string{"other-agent"}); len(cats) != 0 {
 		t.Errorf("node filter: %+v", cats)
 	}
 
-	d, err := s.ClientDetailStats("10.0.0.1", now-3600_000, nil)
+	d, err := s.ClientDetailStats(context.Background(), "10.0.0.1", now-3600_000, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +138,7 @@ func TestContentCategoryLogAndRollup(t *testing.T) {
 	if err := s.RenameNode(id, "agent-renamed"); err != nil {
 		t.Fatal(err)
 	}
-	if cats, _ = s.RollupByCategory(now-3600_000, []string{"agent-renamed"}); len(cats) != 2 {
+	if cats, _ = s.RollupByCategory(context.Background(), now-3600_000, []string{"agent-renamed"}); len(cats) != 2 {
 		t.Errorf("after rename: %+v", cats)
 	}
 }

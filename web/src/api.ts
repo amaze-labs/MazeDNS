@@ -664,7 +664,7 @@ export interface LogEntry {
 }
 
 // UNAUTHORIZED is dispatched on window whenever an API call answers 401, so the
-// app can drop back to the login screen when the session expires mid-use.
+// app can check whether the session expired mid-use and show the login screen.
 export const UNAUTHORIZED = 'mazedns:unauthorized'
 
 // failure turns a non-2xx response into an Error carrying the API's message.
@@ -684,6 +684,8 @@ async function j<T>(r: Response): Promise<T> {
 async function ok(r: Response): Promise<void> {
   if (!r.ok) throw await failure(r)
 }
+
+const AUTH_TIMEOUT_MS = 10_000
 
 const jsonHeaders = { 'Content-Type': 'application/json' }
 
@@ -738,9 +740,11 @@ export const api = {
     }).then(j<APIToken & { token: string }>),
   deleteAPIToken: (id: string) => fetch(`/api/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(ok),
   // auth
-  authInfo: () => fetch('/api/auth/info').then(j<AuthInfo>),
+  // authInfo and me decide what the UI shows while it loads: a request that
+  // hangs has to fail, or the page would wait for it forever.
+  authInfo: () => fetch('/api/auth/info', { signal: AbortSignal.timeout(AUTH_TIMEOUT_MS) }).then(j<AuthInfo>),
   me: async (): Promise<SessionUser | null> => {
-    const r = await fetch('/api/auth/me')
+    const r = await fetch('/api/auth/me', { signal: AbortSignal.timeout(AUTH_TIMEOUT_MS) })
     if (r.status === 401) return null
     return j<SessionUser>(r)
   },

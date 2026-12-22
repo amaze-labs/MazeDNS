@@ -1,5 +1,13 @@
 /* Sign-in page and first-boot setup wizard (both render outside the app shell). */
 
+/* ---------------------------------------------- Control plane unreachable */
+.auth-unreachable {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 40px 24px;
+}
+
 /* ---------------------------------------------------------------- Sign in */
 .auth-login {
   min-height: 100vh;

@@ -13,7 +13,8 @@ import (
 // To also support PostgreSQL without touching the ~hundreds of call sites, every
 // query passes through a thin wrapper that, only when the backend is Postgres:
 //
-//   - rebinds `?` placeholders to `$1, $2, …` (Postgres' numbered form), and
+//   - rebinds `?` placeholders to `$1, $2, …` (Postgres' numbered form),
+//   - rewrites `COLLATE BINARY` to `COLLATE "C"`, and
 //   - rewrites SQLite's boolean-as-integer aggregates `SUM(col='x')` to the
 //     portable `SUM(CASE WHEN col='x' THEN 1 ELSE 0 END)` (Postgres won't SUM a
 //     boolean).
@@ -27,11 +28,16 @@ import (
 // Postgres) or aggregates already written as SUM(CASE WHEN …).
 var boolAggRE = regexp.MustCompile(`SUM\(([a-z_]+)='([a-z]+)'\)`)
 
+// Text the user sees in order is sorted with `COLLATE BINARY`: SQLite compares
+// bytes anyway, while a PostgreSQL database with a linguistic collation skips
+// punctuation and case on a first pass and orders names and addresses otherwise.
+
 // translate adapts a SQLite-dialect query to the active backend.
 func translate(query string, pg bool) string {
 	if !pg {
 		return query
 	}
+	query = strings.ReplaceAll(query, "COLLATE BINARY", `COLLATE "C"`)
 	query = boolAggRE.ReplaceAllString(query, "SUM(CASE WHEN $1='$2' THEN 1 ELSE 0 END)")
 	return rebindPlaceholders(query)
 }

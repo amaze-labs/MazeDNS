@@ -166,5 +166,5 @@ func clientListQuery(sinceMs int64, limit int, nodes []string) (string, []any) {
 		                  WHERE q.client = r.client AND q.ts >= ?` + nf + `), 0) AS last_seen
 		 FROM (SELECT client, SUM(cnt) AS total, SUM(blocked) AS blocked
 		       FROM client_rollup WHERE hour >= ?` + nf + ` GROUP BY client) r
-		 ORDER BY r.total DESC, r.client LIMIT ?`, args
+		 ORDER BY r.total DESC, r.client COLLATE BINARY LIMIT ?`, args
 }

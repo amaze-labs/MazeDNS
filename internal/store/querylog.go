@@ -139,16 +139,16 @@ type QueryLogQuery struct {
 // ORDER BY clause can never be injected.
 var queryLogSortColumns = map[string]string{
 	"time":     "id", // id is monotonic, a stable proxy for arrival time
-	"name":     "name",
-	"client":   "client",
-	"qtype":    "qtype",
-	"action":   "action",
-	"category": "category",
-	"content":  "content_category",
-	"rcode":    "rcode",
+	"name":     "name COLLATE BINARY",
+	"client":   "client COLLATE BINARY",
+	"qtype":    "qtype COLLATE BINARY",
+	"action":   "action COLLATE BINARY",
+	"category": "category COLLATE BINARY",
+	"content":  "content_category COLLATE BINARY",
+	"rcode":    "rcode COLLATE BINARY",
 	"ms":       "elapsed_ms",
-	"node":     "node",
-	"upstream": "upstream",
+	"node":     "node COLLATE BINARY",
+	"upstream": "upstream COLLATE BINARY",
 }
 
 // SearchQueryLog returns a filtered, sorted page of query-log entries plus the

@@ -366,7 +366,7 @@ func (s *Store) RollupByUpstream(sinceMs int64, nodes []string) ([]UpstreamStat,
 	rows, err := s.read.Query(
 		`SELECT forwarder, upstream, SUM(cnt), SUM(lat_sum)
 		 FROM upstream_rollup WHERE bucket >= ?`+nf+`
-		 GROUP BY forwarder, upstream ORDER BY SUM(cnt) DESC, forwarder, upstream`,
+		 GROUP BY forwarder, upstream ORDER BY SUM(cnt) DESC, forwarder COLLATE BINARY, upstream COLLATE BINARY`,
 		append([]any{sinceMs / 60000}, nargs...)...)
 	if err != nil {
 		return nil, err

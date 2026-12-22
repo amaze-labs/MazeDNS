@@ -119,6 +119,11 @@ go test -bench . -benchmem ./internal/resolver/ ./internal/cache/ ./internal/fil
 
 ## CI
 
+`.github/workflows/pr-checks.yml` runs on every pull request: `gofmt -s`, `go vet` and
+the Go tests on SQLite, the same tests on PostgreSQL (`-tags pgtest`, on a database with
+a linguistic collation), and the web type check and build. The race detector and the
+benchmarks are not part of it: run them by hand after touching the resolver hot path.
+
 `.github/workflows/build-containers.yml` is the release pipeline. On every push to
 `main` (or manual dispatch) it:
 

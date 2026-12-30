@@ -74,6 +74,27 @@ func TestThreatSources(t *testing.T) {
 	}
 }
 
+func TestThreatFeedCatalog(t *testing.T) {
+	keys, urls := map[string]bool{}, map[string]bool{}
+	for _, f := range ThreatFeedCatalog() {
+		if keys[f.Key] || urls[f.URL] {
+			t.Errorf("feed %q: duplicate key or URL", f.Key)
+		}
+		keys[f.Key], urls[f.URL] = true, true
+		if !strings.HasPrefix(f.URL, "https://") {
+			t.Errorf("feed %q: not an https URL: %s", f.Key, f.URL)
+		}
+	}
+	for _, k := range DefaultThreatFeeds {
+		if !keys[k] {
+			t.Errorf("default feed %q is not in the catalog", k)
+		}
+		if k == "netapi" {
+			t.Error("netapi must stay opt-in")
+		}
+	}
+}
+
 func TestParseTrustedURLs(t *testing.T) {
 	// URL-based feeds (e.g. OpenPhish) — extract the host.
 	set, err := parseTrusted(strings.NewReader("http://evil.com/malware\nhttps://login.bad.example.org/x\n"), 0)

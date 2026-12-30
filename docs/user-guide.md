@@ -311,8 +311,9 @@ and keyless:
 
 The built-in threat feeds are free and need no key: URLhaus (through the
 malware-filter mirror, since abuse.ch now requires an account), Phishing Army,
-HaGeZi TIF and the malware-filter phishing list are on by default; OpenPhish and
-Phishing.Database can be added.
+HaGeZi TIF and the malware-filter phishing list are on by default; OpenPhish,
+Phishing.Database and [NetAPI compromised domains](https://netapi.com/compromised-urls/)
+(CC BY 4.0) can be added. The last two are large: each adds about 30 MB in memory.
 
 #### Measuring the score
 
